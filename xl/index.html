@@ -61,6 +61,20 @@ input[type=range]{width:100px;accent-color:var(--teal)}
 #detail .mono{font-family:"JetBrains Mono",monospace;font-size:13px}
 .cmp div{display:grid;grid-template-columns:90px 1fr 70px;gap:6px;align-items:center;margin:3px 0;font-size:13px;color:var(--dim)}
 .cmp b{display:block;height:9px;border-radius:3px;min-width:2px}
+#cLog{background:var(--well);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:120px;max-height:52dvh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.msg{padding:8px 12px;border-radius:12px;max-width:92%;font-size:15px;overflow-wrap:anywhere}
+.msg.you{align-self:flex-end;background:rgba(185,166,255,.16);border:1px solid rgba(185,166,255,.35)}
+.msg.bot{align-self:flex-start;background:var(--card);border:1px solid var(--line)}
+.msg code{font:13px "JetBrains Mono",monospace;background:rgba(255,255,255,.08);padding:1px 5px;border-radius:5px}
+.msg .tag{font:600 11px "Space Grotesk";color:#032a22;background:var(--teal);border-radius:999px;padding:1px 8px;margin-right:8px}
+.code{margin:6px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#060915}
+.code .bar{display:flex;justify-content:space-between;align-items:center;padding:3px 8px;font:12px "JetBrains Mono";color:var(--dim);background:rgba(255,255,255,.05)}
+.code .bar button{border:0;background:rgba(255,255,255,.1);color:var(--ink);border-radius:6px;font:600 12px "Space Grotesk";padding:3px 9px;margin-left:5px}
+.code pre{margin:0;padding:10px;overflow:auto;font:13px/1.5 "JetBrains Mono",monospace;color:#d8def0}
+.code pre.ran{border-top:1px dashed var(--line);color:var(--teal)}
+#cIn{min-height:54px}
+#cState{font-size:13px;color:var(--dim);margin:6px 0}
+#cbar{height:6px;background:var(--well);border-radius:3px;overflow:hidden}#cBar{display:block;height:100%;width:0;background:var(--vio);transition:width .2s}
 p.note{font-size:14px;color:var(--dim)}
 a{color:var(--teal)}
 </style></head><body>
@@ -83,6 +97,17 @@ a{color:var(--teal)}
       <button class="z" id="zIn" aria-label="Zoom in">+</button><button class="z" id="zOut" aria-label="Zoom out">−</button><button class="z" id="home" aria-label="Reset view">⟲</button>
     </div>
     <p class="hint">Drag to orbit · scroll or pinch to zoom all the way into a neuron · right-drag to slide · tap a neuron or word for details · double-tap to follow it · W A S D Q E turn it through 6D · I/O spin.</p>
+
+    <h2>Ask the coder</h2>
+    <p class="note" style="margin-top:0">A chat for coding, tech and math questions. Honest note: the 6D Brain XL itself only learned children’s stories, so it can’t do this.
+      This chat uses a separate <b>open coding model (Qwen2.5-Coder)</b> that runs <b>on your own graphics card</b> in the browser, plus an <b>exact calculator</b> for math.
+      It’s free and private, but it’s much smaller than Claude, so double-check important answers.</p>
+    <div class="row"><select id="cModel" style="background:var(--well);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px;font:14px 'Space Grotesk'"></select>
+      <button class="ghost" id="cLoad">Load model</button><button class="ghost" id="cClear">New chat</button></div>
+    <div id="cbar"><i id="cBar"></i></div><div id="cState">Pick a size and press Load (or just ask; it loads on your first question). Math works instantly.</div>
+    <div id="cLog"></div>
+    <textarea id="cIn" placeholder="Ask anything: “why does my Python loop never stop?”, “write a C# script that…”, “2^100”, “sqrt(2)*pi”… (Enter to send, Shift+Enter for a new line)"></textarea>
+    <div class="row"><button class="go" id="cSend">Send</button><button class="ghost" id="cStop" disabled>Stop</button></div>
 
     <div class="card"><div id="stats">downloading…</div><div id="loadBox"><div id="msg" class="hint" style="margin:6px 0 0">Downloading the brain in chunks…</div><div id="bar"><i></i></div></div></div>
 
@@ -448,4 +473,5 @@ const tmpCol = new THREE.Color(); let latKey = '', latIdx = [];
 requestAnimationFrame(draw);
 addEventListener('keydown', e => { if (e.key.startsWith('Arrow') && !/TEXTAREA|SELECT|INPUT/.test(e.target.tagName)) e.preventDefault(); });
 </script>
+<script type="module" src="coder.js"></script>
 </body></html>
