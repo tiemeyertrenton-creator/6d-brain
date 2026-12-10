@@ -48,7 +48,7 @@ async function write(prompt, n, temp, topk) {
     ids.push(id); made++;
     if (brain.n >= T) { brain.reset(); lg = brain.feed(ids.slice(-Math.floor(T / 2))); }
     else lg = brain.step(id, true);
-    postMessage({ type: 'piece', id, text: tok.decode([id]), six: brain.last6,
+    postMessage({ type: 'piece', id, text: tok.decode([id]), six: brain.last6, acts: brain.acts.slice(),
       top: top.map(([i, p]) => [tok.decode([i]), p]), speed: made / ((performance.now() - t0) / 1000) });
     await tick();
   }

@@ -84,7 +84,7 @@ function Brain(man, buf) {
   this.h = new Float32Array(W); this.x = new Float32Array(W); this.tmp = new Float32Array(4 * W);
   this.qkv = new Float32Array(3 * W); this.att = new Float32Array(W); this.c6 = new Float32Array(6);
   this.sc = new Float32Array(T); this.logits = new Float32Array(this.cfg.V);
-  this.last6 = []; // 6D spot of the newest piece in every layer
+  this.acts = new Float32Array(this.cfg.L * this.cfg.W); this.last6 = []; // 6D spot of the newest piece in every layer
 }
 function matvec(w, x, out, bias) {   // out = W x (+ b)   W is (rows, cols)
   const { rows, cols } = w;
@@ -155,6 +155,7 @@ Brain.prototype.step = function (id, wantLogits) {
     for (let i = 0; i < 4 * W; i++) u[i] = 0.5 * u[i] * (1 + erf(u[i] * Math.SQRT1_2));
     matvec(t[P + 'dn.weight'], u, h, t[P + 'dn.bias'].f);
     for (let i = 0; i < W; i++) x[i] += h[i];
+    this.acts.set(x, l * W);
   }
   this.n++;
   if (!wantLogits) return null;
