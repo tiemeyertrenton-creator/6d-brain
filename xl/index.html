@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6D Brain XL</title>
+<style>
+:root{--bg:#07090f;--panel:#10141f;--line:#232a3b;--ink:#e8ecf5;--dim:#8a93a8;--acc:#7cc4ff;--hot:#ffb454}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+h1{font-size:20px;margin:0;letter-spacing:.3px}
+h1 b{color:var(--acc)}
+#stats{color:var(--dim);font-size:13px}
+header a{color:var(--acc);font-size:13px;margin-left:auto}
+main{display:grid;grid-template-columns:minmax(300px,440px) 1fr;height:calc(100vh - 56px)}
+@media (max-width:820px){main{grid-template-columns:1fr;height:auto}#mapWrap{height:70vh}}
+#side{padding:16px;border-right:1px solid var(--line);overflow:auto;display:flex;flex-direction:column;gap:12px}
+textarea{width:100%;min-height:70px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;resize:vertical}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+label{color:var(--dim);font-size:13px;display:flex;gap:6px;align-items:center}
+input[type=range]{width:110px}
+button{background:var(--acc);color:#04121f;border:0;border-radius:8px;padding:9px 16px;font:600 14px system-ui;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.4;cursor:default}
+#out{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;min-height:160px;white-space:pre-wrap;flex:1;overflow:auto}
+#out .p{color:var(--dim)} #out span.n{border-radius:3px} #out span.n:hover{background:#24304a}
+#out span.new{color:var(--hot)}
+#guess{font-size:13px;color:var(--dim);min-height:20px}
+#bar{height:8px;background:var(--panel);border-radius:4px;overflow:hidden;border:1px solid var(--line)}
+#bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#msg{font-size:13px;color:var(--dim)}
+.note{font-size:12px;color:var(--dim);border-top:1px solid var(--line);padding-top:10px}
+.cmp{font-size:12px;color:var(--dim)}.cmp div{display:grid;grid-template-columns:90px 1fr 70px;gap:6px;align-items:center;margin:3px 0}
+.cmp b{display:block;height:9px;border-radius:3px;background:var(--acc);min-width:2px}
+#mapWrap{position:relative;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#help{position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--dim);background:#07090fcc;padding:6px 10px;border-radius:6px}
+</style></head>
+<body>
+<header><h1>6D Brain <b>XL</b></h1><span id="stats">loading…</span><a href="../">← the original 6D Brain</a></header>
+<main>
+<section id="side">
+  <div id="loadBox"><div id="msg">Downloading the brain in chunks…</div><div id="bar"><i></i></div></div>
+  <textarea id="prompt">Once upon a time, there was a little dog named Max.</textarea>
+  <div class="row">
+    <button id="go" disabled>Write</button><button id="stop" class="ghost" disabled>Stop</button>
+    <label>length <input id="len" type="range" min="20" max="400" value="160"><span id="lenV">160</span></label>
+    <label>creativity <input id="temp" type="range" min="0" max="150" value="80"><span id="tempV">0.80</span></label>
+  </div>
+  <div id="out"></div>
+  <div id="guess">Hover a word to see what else the brain was thinking of.</div>
+  <div class="cmp"><div style="display:block;color:var(--ink)">How big is it? (bar length = log scale)</div>
+    <div><span>original</span><b style="width:28%"></b><span>~220 K</span></div>
+    <div><span>XL (this)</span><b style="width:54%;background:var(--hot)"></b><span>29.6 M</span></div>
+    <div><span>800,000×</span><b style="width:100%;background:#556"></b><span>176 B</span></div>
+    <div style="display:block">The 176-billion size needs ~2.8 TB of GPU memory to train (a home GPU has 4–8 GB). XL is the biggest a 3050 can train: about 1/6,000th of it.</div></div>
+  <div class="note">
+    This brain runs <b>entirely on your device</b>: no account and no server, and nothing you type leaves your browser.
+    It learned from TinyStories, short simple stories, so it writes those best. It predicts the next word-piece; it does not
+    understand or chat like Claude. Each layer gives every word-piece a spot in <b>6D space</b>, and attention prefers pieces that sit close in 6D.
+    The map shows those 6D spots squeezed down to your screen.
+  </div>
+</section>
+<section id="mapWrap"><canvas id="map"></canvas>
+<div id="help">drag = turn · wheel/pinch = zoom · W/S A/D Q/E = 6D turns · I/O = spin speed <span id="spd">20</span></div></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const W = new Worker('worker.js');
+let pts = [], trail = [], man = null, writing = false;
+
+// ---------- page <-> brain
+W.onmessage = e => {
+  const m = e.data;
+  if (m.type === 'progress') {
+    $('bar').firstChild.style.width = (100 * m.i / m.n) + '%';
+    $('msg').textContent = m.i < m.n ? `Downloading brain chunk ${m.i + 1} of ${m.n} (${m.mb.toFixed(0)} MB total, saved after the first visit)…` : 'Waking the brain up…';
+  }
+  if (m.type === 'untrained') {
+    $('msg').innerHTML = 'The XL brain hasn’t been trained and uploaded yet. Check back soon!'; $('stats').textContent = 'not trained yet';
+  }
+  if (m.type === 'error') { $('msg').textContent = 'Problem: ' + m.msg; $('loadBox').style.display = ''; setBusy(false); }
+  if (m.type === 'ready') {
+    man = m.man; pts = m.pts.map(p => ({ ...p, c: norm(p.c) }));
+    $('loadBox').style.display = 'none'; $('go').disabled = false;
+    const c = man.cfg, pct = Math.min(100, 100 * man.step / man.total);
+    $('stats').textContent = `${(man.params / 1e6).toFixed(1)} million numbers · ${c.L} layers · ${c.W} wide · ${c.H} heads · ${c.V.toLocaleString()} word-pieces · trained ${man.step.toLocaleString()} steps (${pct.toFixed(0)}% of plan) · updated ${man.built}`;
+  }
+  if (m.type === 'piece') {
+    const s = document.createElement('span'); s.className = 'n new'; s.textContent = m.text;
+    s.dataset.g = m.top.map(([w, p]) => `"${w}" ${(p * 100).toFixed(0)}%`).join('  ·  ');
+    $('out').appendChild(s); setTimeout(() => s.classList.remove('new'), 400);
+    $('out').scrollTop = 1e9;
+    trail.push({ c: norm(m.six[0]), w: m.text.trim(), t: performance.now() }); if (trail.length > 60) trail.shift();
+    $('guess').textContent = `${m.speed.toFixed(1)} word-pieces per second`;
+  }
+  if (m.type === 'end') { const s = document.createElement('div'); s.className = 'p'; s.textContent = '\n(' + m.why + ')'; $('out').appendChild(s); }
+  if (m.type === 'done') setBusy(false);
+};
+W.postMessage({ type: 'load' });
+
+function setBusy(b) { writing = b; $('go').disabled = b || !man; $('stop').disabled = !b; }
+$('go').onclick = () => {
+  const p = $('prompt').value; $('out').innerHTML = ''; trail = [];
+  const s = document.createElement('span'); s.className = 'p'; s.textContent = p; $('out').appendChild(s);
+  setBusy(true);
+  W.postMessage({ type: 'write', prompt: p, n: +$('len').value, temp: +$('temp').value / 100, topk: 40 });
+};
+$('stop').onclick = () => W.postMessage({ type: 'stop' });
+$('len').oninput = () => $('lenV').textContent = $('len').value;
+$('temp').oninput = () => $('tempV').textContent = (+$('temp').value / 100).toFixed(2);
+$('out').onmouseover = e => { if (e.target.dataset && e.target.dataset.g) $('guess').textContent = 'The brain also thought of: ' + e.target.dataset.g; };
+
+// ---------- 6D map
+let mean = null, sd = null;
+function norm(c) {
+  if (!mean) { // set from the map points the first time
+    const src = pts.length ? pts.map(p => p.c) : [c];
+    mean = [0,0,0,0,0,0].map((_, i) => src.reduce((a, v) => a + v[i], 0) / src.length);
+    sd = [0,0,0,0,0,0].map((_, i) => Math.sqrt(src.reduce((a, v) => a + (v[i] - mean[i]) ** 2, 0) / src.length) || 1);
+  }
+  return c.map((v, i) => (v - mean[i]) / sd[i]);
+}
+let R = [...Array(6)].map((_, i) => [...Array(6)].map((_, j) => +(i === j)));
+function turn(a, b, ang) { const c = Math.cos(ang), s = Math.sin(ang);
+  for (const r of R) { const x = r[a], y = r[b]; r[a] = c * x - s * y; r[b] = s * x + c * y; } }
+let zoom = 1, spin = 20, keys = {}, orbitX = 0, orbitY = 0;
+addEventListener('keydown', e => { if (e.target.tagName === 'TEXTAREA') return; const k = e.key.toLowerCase(); keys[k] = 1;
+  if (k === 'i') spin = Math.max(0, spin - 5); if (k === 'o') spin = Math.min(100, spin + 5); $('spd').textContent = spin; });
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = 0);
+const cv = $('map'), g = cv.getContext('2d');
+let drag = null, pinch = null, hover = null;
+cv.onpointerdown = e => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); };
+cv.onpointermove = e => { if (drag) { orbitY += (e.clientX - drag[0]) * 0.006; orbitX += (e.clientY - drag[1]) * 0.006; drag = [e.clientX, e.clientY]; }
+  const r = cv.getBoundingClientRect(); hover = [e.clientX - r.left, e.clientY - r.top]; };
+cv.onpointerup = () => drag = null;
+cv.onwheel = e => { e.preventDefault(); zoom = Math.min(8, Math.max(0.3, zoom * Math.exp(-e.deltaY * 0.001))); };
+cv.addEventListener('touchmove', e => { if (e.touches.length === 2) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  if (pinch) zoom = Math.min(8, Math.max(0.3, zoom * d / pinch)); pinch = d; e.preventDefault(); } }, { passive: false });
+cv.addEventListener('touchend', () => pinch = null);
+
+function project(c) {   // 6D -> turn -> squeeze 6->5->4->3 -> camera
+  const v = R.map(r => r.reduce((a, x, i) => a + x * c[i], 0));
+  for (let d = 5; d >= 3; d--) { const f = 6 / (6 - 0.4 * v[d]); for (let i = 0; i < d; i++) v[i] *= f; }
+  let [x, y, z] = v; const cy = Math.cos(orbitY), sy = Math.sin(orbitY), cx = Math.cos(orbitX), sx = Math.sin(orbitX);
+  [x, z] = [cy * x + sy * z, -sy * x + cy * z]; [y, z] = [cx * y - sx * z, sx * y + cx * z];
+  const s = Math.min(cv.width, cv.height) * 0.11 * zoom, p = 9 / (9 + z);
+  return [cv.width / 2 + x * s * p, cv.height / 2 - y * s * p, p];
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dpr = devicePixelRatio || 1, w = cv.clientWidth * dpr, h = cv.clientHeight * dpr;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const sp = spin / 100 * 0.6 * dt;
+  turn(0, 3, sp); turn(1, 4, sp * 0.7); turn(2, 5, sp * 0.5);
+  const k = 1.2 * dt;
+  if (keys.w) turn(1, 3, k); if (keys.s) turn(1, 3, -k); if (keys.a) turn(0, 4, k); if (keys.d) turn(0, 4, -k);
+  if (keys.q) turn(2, 5, k); if (keys.e) turn(2, 5, -k);
+  g.fillStyle = '#07090f'; g.fillRect(0, 0, w, h);
+  if (!pts.length) { requestAnimationFrame(frame); return; }
+  const P = pts.map(p => [p, project(p.c)]).sort((a, b) => a[1][2] - b[1][2]);
+  let near = null, nd = 400 * dpr * dpr;
+  for (const [p, [x, y, d]] of P) {
+    g.fillStyle = `rgba(124,196,255,${0.15 + 0.45 * Math.min(1, (d - 0.6) * 1.5)})`;
+    g.beginPath(); g.arc(x, y, 1.6 * dpr * d * Math.sqrt(zoom), 0, 7); g.fill();
+    if (hover) { const dd = (x - hover[0] * dpr) ** 2 + (y - hover[1] * dpr) ** 2; if (dd < nd) { nd = dd; near = [p, x, y]; } }
+  }
+  g.font = `${11 * dpr}px system-ui`; g.fillStyle = '#c9d3e6';
+  for (const [p, [x, y, d]] of P) if (p.id < 330 + 250 * zoom && d > 0.97) g.fillText(p.w, x + 4 * dpr, y - 3 * dpr);
+  if (trail.length) {   // the story's path through 6D
+    const T = trail.map(t => [t, project(t.c)]);
+    g.strokeStyle = 'rgba(255,180,84,.55)'; g.lineWidth = 1.5 * dpr; g.beginPath();
+    T.forEach(([, [x, y]], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+    T.forEach(([t, [x, y]], i) => { const a = (i + 1) / T.length; g.fillStyle = `rgba(255,180,84,${a})`;
+      g.beginPath(); g.arc(x, y, (2 + 3 * a) * dpr, 0, 7); g.fill(); if (i > T.length - 6) { g.fillStyle = '#ffd9a0'; g.fillText(t.w, x + 6 * dpr, y + 4 * dpr); } });
+  }
+  if (near) { g.fillStyle = '#fff'; g.font = `600 ${13 * dpr}px system-ui`; g.fillText(near[0].w, near[1] + 6 * dpr, near[2] - 6 * dpr); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body></html>

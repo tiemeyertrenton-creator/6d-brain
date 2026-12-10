@@ -73,6 +73,25 @@ html,body{height:100%;overflow:hidden}
 <p id="padhint"><b>Drag</b> to fly around it in 3D, <b>right-drag</b> or two fingers to slide, <b>scroll or pinch</b> to zoom. Hold <b>W A S D Q E</b> to turn it through its 6 dimensions (Shift turns the other way). <b>I</b> slows the spin, <b>O</b> speeds it up (0 to 100).</p></div>
  <div id="sheetBody">
 
+<section class="pan" id="mc" aria-label="Mini Claude">
+ <style>
+ #mcLog{max-height:min(46vh,420px);overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:8px 0;padding-right:4px}
+ .mcm{padding:9px 12px;border-radius:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;max-width:92%}
+ .mcm.u{align-self:flex-end;background:rgba(95,242,208,.16);border:1px solid rgba(95,242,208,.35)}
+ .mcm.a{align-self:flex-start;background:var(--well);border:1px solid var(--line)}
+ .mcm.t{align-self:flex-start;font:12px/1.4 "JetBrains Mono",monospace;color:var(--dim);background:none;padding:2px 4px}
+ .mcrow{display:flex;gap:8px;align-items:flex-end}
+ #mcIn{flex:1;min-height:48px;max-height:160px;resize:vertical;border-radius:12px;border:1px solid var(--line);background:var(--well);color:var(--ink);font:16px "Space Grotesk";padding:10px 12px}
+ #mcSend{min-height:48px;border:0;border-radius:12px;background:var(--teal);color:#032a22;font:700 15px "Space Grotesk";padding:0 18px}
+ #mcModel{min-height:40px;border-radius:10px;background:var(--well);color:var(--ink);border:1px solid var(--line);font:14px "Space Grotesk";padding:0 8px;max-width:100%}
+ </style>
+ <h2>Mini Claude <small style="font-size:13px;font-weight:500;color:var(--dim)">a local AI agent on your PC, with your 6D Brain beside it</small></h2>
+ <p class="say" id="mcNote">Mini Claude runs in the 6D Brain desktop app, using Ollama on your PC.</p>
+ <div class="ctl" id="mcBar" hidden><label for="mcModel">Model</label><select id="mcModel"></select><button class="lnk" id="mcPull">Download a model</button><button class="lnk" id="mcClear">New chat</button></div>
+ <div id="mcLog" aria-live="polite"></div>
+ <div class="mcrow" id="mcRow" hidden><textarea id="mcIn" rows="1" placeholder="Ask Mini Claude anything, or tell it to do something…" aria-label="Message to Mini Claude"></textarea><button id="mcSend">Send</button></div>
+</section>
+
 <style>
 .strip{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:8px}
 .top{display:flex;gap:12px 16px;align-items:center;flex-wrap:wrap}
@@ -784,7 +803,7 @@ function renderRace(){const lp={6:'27.2',3:'10.0'};
  $('w6').setAttribute('aria-pressed',dim===6);$('w3').setAttribute('aria-pressed',dim===3)}
 function saveMeta(){const s=store.get()||{};Object.assign(s,{src,dim,custom:src==='custom'?text:null,pts,dreams,race});store.set(s)}
 function saveState(state){const s={src,dim,custom:src==='custom'?text:null,pts,dreams,race,state};const ok=store.set(s);$('saved').textContent=ok?`Saved at ${state.steps.toLocaleString()} steps`:'Too big to save in this browser'}
-const BUILD='2026-12-10-v10';
+const BUILD='2026-12-10-v11-mc';
 async function checkUpdate(){try{if(!/^https?:/.test(location.protocol))return;const r=await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)$('upd').hidden=false}catch{}}
 $('updBtn').onclick=()=>{if(W)W.postMessage({type:'save'});setTimeout(()=>location.reload(),600)};$('updX').onclick=()=>$('upd').hidden=true;
 setTimeout(checkUpdate,8000);setInterval(checkUpdate,5*60*1000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
@@ -794,7 +813,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 addEventListener('pagehide',()=>{if(W)W.postMessage({type:'save'})});
 let exportPending=false;
 function exportBrain(state){try{const b=new Blob([JSON.stringify({kind:'6d-brain',made:new Date().toISOString(),state})],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`6d-brain-${state.HID||''}n-${state.steps}steps.json`;document.body.append(a);a.click();a.remove();$('saved').textContent=`Brain saved to a file (${state.steps.toLocaleString()} steps)`}catch{$('saved').textContent='Saving a file is not allowed here. Use the desktop app.'}}
-$('exportB').onclick=()=>{if(!W)return;exportPending=true;W.postMessage({type:'save'})};
+$('exportB').onclick=()=>{if(!W)return;let framed=true;try{framed=window.top!==window}catch{}if(framed&&!window.desktop){$('saved').textContent='Saving a brain file works in the desktop app or on your website, not inside Claude.';return}exportPending=true;W.postMessage({type:'save'})};
 $('importB').onclick=()=>$('importF').click();
 $('importF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text()),st=o.state||o;
  if(!st||!(st.ver>=5)||!st.E)throw 0;if(st.dim!==dim){$('saved').textContent=`That brain is ${st.dim}D; switch to ${st.dim}D first`;return}
@@ -938,6 +957,73 @@ function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(!still&&spinOn)
  requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 setView('L');boot();
+
+/* ---------- Mini Claude: a local AI agent (Ollama) with tools, and the 6D Brain beside it ---------- */
+(function(){
+ const dk=window.desktop;if(!dk||!dk.chat)return;
+ const log=$('mcLog'),inp=$('mcIn'),MK='mini-claude';let hist=[],busyMC=false,work='';
+ const PREF=['qwen3','qwen2.5','llama3.1','llama3.2','mistral-nemo','mistral','gemma3'];
+ function add(cls,text){const d=document.createElement('div');d.className='mcm '+cls;d.textContent=text;log.append(d);log.scrollTop=log.scrollHeight;return d}
+ const saveHist=()=>{try{localStorage.setItem(MK,JSON.stringify(hist.slice(-40)))}catch{}};
+ function calc(expr){const e=String(expr).toLowerCase().replace(/\s+/g,'');
+  if(!/^([0-9.]+|[-+*/^%(),]|sqrt|sin|cos|tan|asin|acos|atan|log|ln|exp|abs|floor|ceil|round|pi|e)+$/.test(e))throw new Error('Only numbers, + - * / ^ % ( ) and sqrt sin cos tan log ln exp abs floor ceil round pi e are allowed');
+  const js=e.replace(/\^/g,'**').replace(/\b(sqrt|sin|cos|tan|asin|acos|atan|exp|abs|floor|ceil|round)\b/g,'Math.$1').replace(/\bln\b/g,'Math.log').replace(/\blog\b/g,'Math.log10').replace(/\bpi\b/g,'Math.PI').replace(/\be\b/g,'Math.E');
+  const v=Function('"use strict";return ('+js+')')();if(typeof v!=='number'||!isFinite(v))throw new Error('No finite answer');return String(+v.toPrecision(12))}
+ const T=(name,description,props={},req=[])=>({type:'function',function:{name,description,parameters:{type:'object',properties:props,required:req}}});
+ const TOOLS=[
+  T('calculator','Work out a maths expression exactly.',{expression:{type:'string'}},['expression']),
+  T('read_notes','Read the notes you keep between chats.'),
+  T('add_note','Save a short note to remember between chats.',{text:{type:'string'}},['text']),
+  T('list_files','List files in the Mini Claude folder (or a subfolder of it).',{folder:{type:'string'}}),
+  T('read_file','Read a text file from the Mini Claude folder.',{path:{type:'string'}},['path']),
+  T('write_file','Create or overwrite a text file in the Mini Claude folder.',{path:{type:'string'},content:{type:'string'}},['path','content']),
+  T('run_command','Run a PowerShell command on the user\'s PC (inside the Mini Claude folder). The user must approve every command in a pop-up.',{command:{type:'string'}},['command']),
+  T('brain_status','Get the 6D Brain\'s training status: steps, errors, neurons, links.'),
+  T('brain_training','Start or pause the 6D Brain\'s training.',{on:{type:'boolean'}},['on']),
+  T('brain_grow','Grow the 6D Brain: new links or 32 new neurons.',{what:{type:'string',enum:['links','neurons']}},['what']),
+  T('brain_write','Have the 6D Brain itself write text from a starting phrase (it is small, so its writing is rough).',{start:{type:'string'},length:{type:'integer'}},['start']),
+  T('brain_read','Have the 6D Brain read text and report which parts surprised it most.',{text:{type:'string'}},['text'])];
+ const RULES=()=>`You are Mini Claude, a helpful AI agent running locally on Trent's PC inside his "6D Brain" app. Be honest, clear and friendly; say "I don't know" when you don't. You can use tools: a calculator, notes that last between chats, files inside the Mini Claude folder (${work}), PowerShell commands (the user approves each one), and controls for Trent's own 6D Brain, a small neural network he built that lives in 6D and learns from 5 books. You are a local language model, not the 6D Brain itself and not Anthropic's Claude; if asked, say so. Use a tool only when it helps. Keep answers short unless asked for detail.`;
+ async function runTool(name,a){
+  if(name==='calculator')return calc(a.expression);
+  if(name==='brain_status')return `steps ${steps.toLocaleString()}, training error ${$('ls').textContent}, test error ${$('vs').textContent} (random guessing 4.38), ${HID} neurons, ${(nIdx.length/HID-1).toFixed(1)} links per neuron, ${params.toLocaleString()} numbers, ${running?'training now':'paused'}`;
+  if(name==='brain_training'){if(!!a.on!==running)$('train').click();return running?'Training started.':'Training paused.'}
+  if(name==='brain_grow'){if(a.what==='neurons'){$('growNeu').click();return 'Asked the brain to grow 32 new neurons.'}$('growNow').click();return 'Asked the brain to grow new links.'}
+  if(name==='brain_write'){const r=await ask({type:'write',text:clean(String(a.start||'')),n:Math.max(10,Math.min(300,a.length||120)),temp:0.8,word:false});lastAct=r.act;return r.s}
+  if(name==='brain_read'){const r=await ask({type:'read',text:clean(String(a.text||'')).slice(0,1500)});const w=r.out.filter(x=>x[1]>=0);if(!w.length)return 'Nothing to read.';
+   const avg=w.reduce((s,x)=>s+x[1],0)/w.length,top=[...w].sort((x,y)=>y[1]-x[1]).slice(0,5).map(x=>`"${x[0]}" (${x[1].toFixed(1)})`).join(', ');return `Average surprise ${avg.toFixed(2)} per piece. Most surprising: ${top}.`}
+  return await dk.tool(name,a)}
+ async function light(text){try{if(!W)return;const r=await ask({type:'top',text:clean(text).slice(-200)});lastAct=r.act;thought=r.th;wave={h1:r.h1,h2:r.h2,h3:r.act,t0:performance.now()}}catch{}}
+ async function send(){const text=inp.value.trim(),model=$('mcModel').value;if(!text||busyMC||!model)return;inp.value='';busyMC=true;$('mcSend').disabled=true;
+  add('u',text);hist.push({role:'user',content:text});light(text);const thinking=add('a','Thinking…');
+  try{for(let round=0;round<8;round++){
+    const msg=await dk.chat({model,messages:[{role:'system',content:RULES()},...hist.slice(-30)],tools:TOOLS});
+    const calls=msg.tool_calls||[];hist.push({role:'assistant',content:msg.content||'',...(calls.length?{tool_calls:calls}:{})});
+    if(!calls.length){thinking.textContent=(msg.content||'').trim()||'(no answer)';light(msg.content||'');break}
+    for(const c of calls){const nm=c.function.name;let args=c.function.arguments;if(typeof args==='string')try{args=JSON.parse(args)}catch{args={}}
+     const line=add('t',`⚙ ${nm} ${JSON.stringify(args).slice(0,160)}`);let out;
+     try{out=String(await runTool(nm,args||{}))}catch(e){out='Error: '+(e.message||e)}
+     line.textContent+=`\n↳ ${out.slice(0,300)}`;hist.push({role:'tool',content:out,tool_name:nm})}
+    if(round===7)thinking.textContent='(Stopped after 8 tool rounds.)'}
+  }catch(e){thinking.textContent='Problem: '+(e.message||e)}
+  log.append(thinking);log.scrollTop=log.scrollHeight;saveHist();busyMC=false;$('mcSend').disabled=false;inp.focus()}
+ $('mcSend').onclick=send;inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+ $('mcClear').onclick=()=>{hist=[];log.textContent='';saveHist()};
+ $('mcPull').onclick=async()=>{const m=$('mcModel').value&&!$('mcModel').value.startsWith('(')?null:'qwen2.5:3b';const name=m||'qwen2.5:3b';
+  const d=add('t',`Downloading ${name} (about 2 GB)… this can take a few minutes.`);d.textContent=await dk.pull(name);loadModels()};
+ async function loadModels(){const sel=$('mcModel');sel.textContent='';
+  try{const ms=await dk.models();if(!ms.length){sel.append(new Option('(no models yet)',''));$('mcNote').textContent='Ollama is running but has no models. Tap "Download a model" to get qwen2.5:3b (good with tools, fits your 3050).';return}
+   ms.sort((a,b)=>{const r=n=>{const i=PREF.findIndex(p=>n.startsWith(p));return i<0?99:i};return r(a.name)-r(b.name)});
+   for(const m of ms)sel.append(new Option(`${m.name} (${(m.size/2**30).toFixed(1)} GB)`,m.name));
+   const saved=localStorage.getItem('mc-model');if(saved&&ms.some(m=>m.name===saved))sel.value=saved;
+   $('mcNote').textContent=`Runs fully on your PC with Ollama. Its files live in ${work}. Commands always ask you first.`}
+  catch(e){sel.append(new Option('(Ollama not found)',''));$('mcNote').textContent=(e.message||'Could not reach Ollama.')+' Then tap New chat.'}}
+ $('mcModel').onchange=()=>{try{localStorage.setItem('mc-model',$('mcModel').value)}catch{}};
+ (async()=>{work=await dk.workspace();$('mcBar').hidden=false;$('mcRow').hidden=false;await loadModels();
+  try{hist=JSON.parse(localStorage.getItem(MK)||'[]')}catch{hist=[]}
+  for(const m of hist){if(m.role==='user')add('u',m.content);else if(m.role==='assistant'&&m.content)add('a',m.content)}
+  if(!hist.length)add('a','Hi Trent! I’m Mini Claude, running right here on your PC. I can chat, do maths, keep notes, work with files in my folder, run commands (you approve each one), and drive your 6D Brain. What should we do?')})();
+})();
 async function start3D(){
 
 /* ---------- the 3D world: the 6D brain shown as a real 3D space ----------
