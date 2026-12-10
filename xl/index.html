@@ -26,6 +26,7 @@ button:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px sol
 #near{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--vb,8px) + 26px);background:rgba(17,23,51,.92);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:14px;display:none;max-width:min(92vw,560px);text-align:center}
 #near b{font-family:"JetBrains Mono",monospace;color:var(--amb)}
 #near button{border:0;background:var(--teal);color:#032a22;border-radius:999px;font:700 13px "Space Grotesk";padding:6px 12px;margin-left:8px;min-height:34px}
+#askBtn{position:absolute;left:14px;top:max(150px,calc(env(safe-area-inset-top) + 150px));z-index:3;border:0;border-radius:999px;background:var(--vio);color:#1a1040;font:700 16px 'Space Grotesk';padding:10px 18px;min-height:46px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #upd{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20;background:var(--amb);color:#2b1a00;border-radius:14px;padding:8px 14px;font:600 14px "Space Grotesk";box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #upd[hidden]{display:none}
 #zoomv{position:absolute;right:14px;bottom:calc(var(--vb,8px) + 26px);font:600 13px "JetBrains Mono";color:var(--dim)}
@@ -82,6 +83,7 @@ a{color:var(--teal)}
   <div id="ttl"><h1>6D Brain <b>XL</b></h1><p id="sub">Loading the brain…</p><span id="live">● live</span></div>
   <div id="view"><button id="vW" aria-pressed="false">Words</button><button id="vN" aria-pressed="true">Neurons</button>
     <select id="layer" title="which layer"></select></div>
+  <button id="askBtn">💬 Ask the coder</button>
   <div id="near"></div><div id="zoomv">1.0×</div>
   <div id="key"><i style="background:var(--teal)"></i>6-cube frame <i style="background:var(--vio)"></i>6D-grid neighbours <i style="background:linear-gradient(90deg,#f66,#6f6,#66f)"></i>learned links (colour = where they start) <i style="background:var(--amb)"></i>firing / story</div>
 </div>
@@ -98,7 +100,7 @@ a{color:var(--teal)}
     </div>
     <p class="hint">Drag to orbit · scroll or pinch to zoom all the way into a neuron · right-drag to slide · tap a neuron or word for details · double-tap to follow it · W A S D Q E turn it through 6D · I/O spin.</p>
 
-    <h2>Ask the coder</h2>
+    <h2 id="askH">Ask the coder</h2>
     <p class="note" style="margin-top:0">A chat for coding, tech and math questions. Honest note: the 6D Brain XL itself only learned children’s stories, so it can’t do this.
       This chat uses a separate <b>open coding model (Qwen2.5-Coder)</b> that runs <b>on your own graphics card</b> in the browser, plus an <b>exact calculator</b> for math.
       It’s free and private, but it’s much smaller than Claude, so double-check important answers.</p>
@@ -339,7 +341,8 @@ $('home').onclick = goHome;
   $('grab').onpointermove = e => { if (y0 != null) setH(h0 + y0 - e.clientY); };
   $('grab').onpointerup = () => y0 = null;
   $('mini').onclick = () => { const small = sh.getBoundingClientRect().height < 100; setH(small ? innerHeight * 0.46 : 70); $('mini').textContent = small ? 'hide panel' : 'show panel'; };
-  setH(innerHeight * 0.4); }
+  setH(innerHeight * 0.4);
+  $('askBtn').onclick = () => { setH(innerHeight * 0.8); $('mini').textContent = 'hide panel'; $('askH').scrollIntoView({ behavior: 'smooth' }); setTimeout(() => $('cIn').focus(), 400); }; }
 
 // ---- tapping things
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let downAt = null, lastTap = null, selN = -1, selW = -1;
@@ -473,5 +476,5 @@ const tmpCol = new THREE.Color(); let latKey = '', latIdx = [];
 requestAnimationFrame(draw);
 addEventListener('keydown', e => { if (e.key.startsWith('Arrow') && !/TEXTAREA|SELECT|INPUT/.test(e.target.tagName)) e.preventDefault(); });
 </script>
-<script type="module" src="coder.js"></script>
+<script type="module" src="coder.js?v=3"></script>
 </body></html>

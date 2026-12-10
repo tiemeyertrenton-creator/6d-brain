@@ -77,9 +77,9 @@ async function load() {
     const webllm = await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
     const ad = await navigator.gpu.requestAdapter(); let id = sel.value;
     if (ad && !ad.features.has('shader-f16')) id = id.replace('q4f16_1', 'q4f32_1');   // older GPUs/phones without 16-bit maths
-    engine = await webllm.CreateWebWorkerMLCEngine(new Worker('coder-worker.js', { type: 'module' }), id, {
+    engine = await webllm.CreateWebWorkerMLCEngine(new Worker('coder-worker.js?v=3', { type: 'module' }), id, {
       initProgressCallback: p => { $('cState').textContent = p.text; $('cBar').style.width = Math.round((p.progress || 0) * 100) + '%'; } });
-    $('cState').innerHTML = `Ready: <b>${sel.options[sel.selectedIndex].text}</b> running on your graphics card. Nothing you type leaves your device.`;
+    $('cState').innerHTML = `Ready: <b>${sel.options[sel.selectedIndex].text}</b> running on your graphics card. Nothing you type leaves your device. <b>Proof:</b> turn off your Wi-Fi now and ask something. It still answers.`;
     $('cBar').style.width = '100%';
   } catch (e) {
     engine = null; $('cState').textContent = 'Could not start the model: ' + (e.message || e) + '. Try a smaller size.';
