@@ -68,12 +68,14 @@ Tokenizer.prototype.decode = function (ids) {
 };
 
 // ---------------- the brain
-function Brain(man, buf) {
-  this.cfg = man.cfg; this.man = man; const t = {};
-  for (const e of man.tensors) {
+function Brain(man, buf, floats) {
+  this.cfg = man.cfg; this.man = man; const t = {}; this.masks = {};
+  if (floats) for (const k in floats) { const f = floats[k]; t[k] = { f: f.data, rows: f.shape[0], cols: f.shape.length > 1 ? f.shape[1] : 1, shape: f.shape }; }
+  else for (const e of man.tensors) {
+    if (e.type === 'bits') { this.masks[e.name] = { bits: new Uint8Array(buf, e.off, Math.ceil(e.shape[0] * e.shape[1] / 8)), shape: e.shape }; continue; }
     const rows = e.shape[0], cols = e.shape.length > 1 ? e.shape[1] : 1;
-    if (e.type === 'q8') t[e.name] = { q: new Int8Array(buf, e.qoff, rows * cols), s: new Float32Array(buf, e.off, rows), rows, cols };
-    else t[e.name] = { f: new Float32Array(buf, e.off, rows * cols), rows, cols };
+    if (e.type === 'q8') t[e.name] = { q: new Int8Array(buf, e.qoff, rows * cols), s: new Float32Array(buf, e.off, rows), rows, cols, shape: e.shape };
+    else t[e.name] = { f: new Float32Array(buf, e.off, rows * cols), rows, cols, shape: e.shape };
   }
   this.t = t;
   const { L, W, H, T } = this.cfg; this.hd = W / H;
@@ -81,7 +83,8 @@ function Brain(man, buf) {
   this.kc = []; this.vc = []; this.cc = []; this.c2 = [];
   for (let l = 0; l < L; l++) { this.kc.push(new Float32Array(T * W)); this.vc.push(new Float32Array(T * W)); this.cc.push(new Float32Array(T * 6)); this.c2.push(new Float32Array(T)); }
   this.n = 0;
-  this.h = new Float32Array(W); this.x = new Float32Array(W); this.tmp = new Float32Array(4 * W);
+  this.hid = []; for (let l = 0; l < L; l++) this.hid.push(t[`layers.${l}.up.weight`].rows);
+  this.h = new Float32Array(W); this.x = new Float32Array(W); this.tmp = new Float32Array(Math.max(...this.hid));
   this.qkv = new Float32Array(3 * W); this.att = new Float32Array(W); this.c6 = new Float32Array(6);
   this.sc = new Float32Array(T); this.logits = new Float32Array(this.cfg.V);
   this.acts = new Float32Array(this.cfg.L * this.cfg.W); this.last6 = []; // 6D spot of the newest piece in every layer
@@ -118,6 +121,19 @@ function layerNorm(x, g, b, out) {
 function erf(x) { const s = x < 0 ? -1 : 1; x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x);
   const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return s * y; }
 
+Brain.prototype.floats = function () {
+  const out = {};
+  for (const k in this.t) { const w = this.t[k], n = w.rows * w.cols, f = new Float32Array(n);
+    if (w.q) { for (let r = 0; r < w.rows; r++) { const s = w.s[r], o = r * w.cols; for (let c = 0; c < w.cols; c++) f[o + c] = w.q[o + c] * s; } } else f.set(w.f.subarray(0, n));
+    out[k] = { data: f, shape: w.shape.slice() }; }
+  return out;
+};
+Brain.prototype.maskArrays = function () {   // which links exist, as 0/1 bytes per floor
+  const out = {};
+  for (const k in this.masks) { const m = this.masks[k], n = m.shape[0] * m.shape[1], a = new Uint8Array(n);
+    for (let i = 0; i < n; i++) a[i] = (m.bits[i >> 3] >> (i & 7)) & 1; out[k] = { data: a, shape: m.shape }; }
+  return out;
+};
 Brain.prototype.reset = function () { this.n = 0; };
 // feed one piece; returns logits for the next one
 Brain.prototype.step = function (id, wantLogits) {
@@ -152,7 +168,7 @@ Brain.prototype.step = function (id, wantLogits) {
     for (let i = 0; i < W; i++) x[i] += h[i];
     layerNorm(x, t[P + 'n2.weight'].f, t[P + 'n2.bias'].f, h);
     const u = this.tmp; matvec(t[P + 'up.weight'], h, u, t[P + 'up.bias'].f);
-    for (let i = 0; i < 4 * W; i++) u[i] = 0.5 * u[i] * (1 + erf(u[i] * Math.SQRT1_2));
+    for (let i = 0; i < this.hid[l]; i++) u[i] = 0.5 * u[i] * (1 + erf(u[i] * Math.SQRT1_2));
     matvec(t[P + 'dn.weight'], u, h, t[P + 'dn.bias'].f);
     for (let i = 0; i < W; i++) x[i] += h[i];
     this.acts.set(x, l * W);

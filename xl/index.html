@@ -27,6 +27,10 @@ button:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px sol
 #near b{font-family:"JetBrains Mono",monospace;color:var(--amb)}
 #near button{border:0;background:var(--teal);color:#032a22;border-radius:999px;font:700 13px "Space Grotesk";padding:6px 12px;margin-left:8px;min-height:34px}
 #askBtn{position:absolute;left:14px;top:max(150px,calc(env(safe-area-inset-top) + 150px));z-index:3;border:0;border-radius:999px;background:var(--vio);color:#1a1040;font:700 16px 'Space Grotesk';padding:10px 18px;min-height:46px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#learnBtn{position:absolute;left:14px;top:max(206px,calc(env(safe-area-inset-top) + 206px));z-index:3;border:2px solid var(--teal);border-radius:999px;background:rgba(7,10,24,.85);color:var(--teal);font:700 16px 'Space Grotesk';padding:9px 18px;min-height:46px}
+#learnBtn.on{background:var(--teal);color:#032a22;box-shadow:0 0 22px rgba(95,242,208,.55)}
+.sw2{display:flex;gap:12px;align-items:center}
+#learnStat{font:13px 'JetBrains Mono';color:var(--dim);margin-top:6px;white-space:pre-wrap}
 #upd{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20;background:var(--amb);color:#2b1a00;border-radius:14px;padding:8px 14px;font:600 14px "Space Grotesk";box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #upd[hidden]{display:none}
 #zoomv{position:absolute;right:14px;bottom:calc(var(--vb,8px) + 26px);font:600 13px "JetBrains Mono";color:var(--dim)}
@@ -84,8 +88,9 @@ a{color:var(--teal)}
   <div id="view"><button id="vW" aria-pressed="false">Words</button><button id="vN" aria-pressed="true">Neurons</button>
     <select id="layer" title="which layer"></select></div>
   <button id="askBtn">💬 Ask the coder</button>
+  <button id="learnBtn" aria-pressed="false">🧠 Learning: OFF</button>
   <div id="near"></div><div id="zoomv">1.0×</div>
-  <div id="key"><i style="background:var(--teal)"></i>6-cube frame <i style="background:var(--vio)"></i>6D-grid neighbours <i style="background:linear-gradient(90deg,#f66,#6f6,#66f)"></i>learned links (colour = where they start) <i style="background:var(--amb)"></i>firing / story</div>
+  <div id="key"><i style="background:var(--teal)"></i>6-cube frame <i style="background:var(--vio)"></i>6D-grid neighbours <i style="background:linear-gradient(90deg,#f66,#6f6,#66f)"></i>learned links (colour = where they start) <i style="background:var(--amb)"></i>firing / story / just grew <i style="background:#555c7a"></i>thinking neurons (they grow)</div>
 </div>
 <div id="upd" hidden></div>
 <section id="sheet">
@@ -112,6 +117,13 @@ a{color:var(--teal)}
     <div class="row"><button class="go" id="cSend">Send</button><button class="ghost" id="cStop" disabled>Stop</button></div>
 
     <div class="card"><div id="stats">downloading…</div><div id="loadBox"><div id="msg" class="hint" style="margin:6px 0 0">Downloading the brain in chunks…</div><div id="bar"><i></i></div></div></div>
+
+    <h2 id="learnH">Learning</h2>
+    <div class="card"><div class="sw2"><button class="go" id="learnBtn2">Turn learning ON</button><span id="learnMsg" class="hint" style="margin:0">Off. Turn it on and the brain keeps learning from stories right here on this device.</span></div>
+      <div id="learnStat"></div>
+      <p class="note" style="margin:8px 0 0">While learning is on, it <b>grows by itself</b>: every 200 steps it adds the missing links that would help most, and every 400 steps each floor grows new thinking neurons (until each floor has 4× its width).
+        Growing never erases anything it knows: new links start at 0, and new neurons start switched off. What it learns is saved on <b>this device only</b>.
+        When your PC uploads a newer brain, that one replaces it. <a href="#" id="forget">Forget what this device learned</a></p></div>
 
     <h2>Let it write</h2>
     <textarea id="prompt">Once upon a time, there was a little dog named Max.</textarea>
@@ -155,15 +167,25 @@ function onMsg(e) {
   if (m.type === 'untrained') { $('msg').textContent = 'The XL brain hasn’t been trained and uploaded yet.'; $('sub').textContent = 'not trained yet'; }
   if (m.type === 'error') { $('msg').textContent = 'Problem: ' + m.msg; setBusy(false); }
   if (m.type === 'ready') {
-    man = m.man; $('loadBox').style.display = 'none'; setBusy(writing);
+    man = m.man; hidNow = m.hid || man.cfg.hid || []; linksNow = m.links || man.links || 0; if (m.note) banner(m.note, 7000);
+    if (m.localSteps) $('learnMsg').textContent = `This device has learned ${m.localSteps.toLocaleString()} extra steps on top of the uploaded brain.`; $('loadBox').style.display = 'none'; setBusy(writing);
     const c = man.cfg, pct = Math.min(100, 100 * man.step / man.total);
     $('sub').textContent = `${(man.params / 1e6).toFixed(1)} million numbers · ${c.L} layers × ${c.W} neurons, each on a 6D grid`;
     $('stats').textContent = `${(man.params / 1e6).toFixed(2)} M numbers · ${c.L} layers · ${c.W} neurons/layer · ${c.H} heads · ${c.V.toLocaleString()} word-pieces · trained ${man.step.toLocaleString()} steps (${pct.toFixed(0)}% of plan) · updated ${man.built}`;
     mean = null; pts = m.pts; pts.forEach(p => p.c = norm(p.c, pts));
     $('layer').innerHTML = `<option value="-1">all floors</option>` + [...Array(c.L)].map((_, i) => `<option value="${i}">floor ${i + 1}</option>`).join('');
     layerSel = Math.min(layerSel, c.L - 1); $('layer').value = layerSel;
-    fetch('neurons.json?v=' + encodeURIComponent(man.built)).then(r => r.ok ? r.json() : null).then(j => { neu = j; buildBrain(); });
+    fetch('neurons.json?v=' + encodeURIComponent(man.built)).then(r => r.ok ? r.json() : null).then(j => { neu = j; buildBrain();
+      try { if (localStorage.getItem('xl-learn-on') === '1') setLearn(true); } catch (e) {} });
   }
+  if (m.type === 'learnState') { learnOn = m.on; showLearn(); if (m.msg) $('learnMsg').textContent = m.msg; if (!m.on && learnWait) { learnWait(); learnWait = null; } }
+  if (m.type === 'learnStat') { hidNow = m.hid; linksNow = m.links;
+    $('learnStat').textContent = `step ${m.step.toLocaleString()} (this device: ${m.local.toLocaleString()}) · error ${m.avg.toFixed(3)} · ${(1000 / m.ms).toFixed(1)} steps/s\n` +
+      `thinking neurons per floor: ${m.hid.join(' / ')} · links: ${m.links.toLocaleString()}`;
+    if (tMesh && tMesh.count !== m.hid.reduce((a, b) => a + b, 0)) buildThinking(); }
+  if (m.type === 'grew') { if (m.note) { banner('🌱 It ' + m.note + '!', 5000); grewAt = performance.now(); }
+    hidNow = m.hid; linksNow = m.links; if (neu) { m.layers.forEach((L, l) => { neu.layers[l].links = L.links; neu.layers[l].reach = L.reach; neu.layers[l].pull = L.pull; }); rebuildLinks(); }
+    buildThinking(); if (selN >= 0) showDetail(); }
   if (m.type === 'piece') {
     const s = document.createElement('span'); s.className = 'n'; s.textContent = m.text;
     s.dataset.g = m.top.map(([w, p]) => `"${w}" ${(p * 100).toFixed(0)}%`).join(' · ');
@@ -187,6 +209,15 @@ $('temp').oninput = () => $('tempV').textContent = (+$('temp').value / 100).toFi
 const showGuess = e => { if (e.target.dataset && e.target.dataset.g) $('guess').textContent = 'The brain also thought of: ' + e.target.dataset.g; };
 $('out').onmouseover = showGuess; $('out').onclick = showGuess;
 
+// ================= learning switch
+let learnOn = false, learnWait = null, hidNow = [], linksNow = 0, grewAt = -1e9;
+function showLearn() { const b = $('learnBtn'); b.classList.toggle('on', learnOn); b.textContent = learnOn ? '🧠 Learning: ON' : '🧠 Learning: OFF'; b.setAttribute('aria-pressed', learnOn);
+  $('learnBtn2').textContent = learnOn ? 'Turn learning OFF' : 'Turn learning ON'; }
+function setLearn(on) { if (!man) return; learnOn = on; showLearn(); try { localStorage.setItem('xl-learn-on', on ? '1' : '0'); } catch (e) {} W.postMessage({ type: 'learn', on }); }
+$('learnBtn').onclick = () => setLearn(!learnOn); $('learnBtn2').onclick = () => setLearn(!learnOn);
+$('forget').onclick = e => { e.preventDefault(); if (confirm('Forget everything this device learned and go back to the uploaded brain?')) { learnOn = false; showLearn(); W.postMessage({ type: 'forget' }); $('learnStat').textContent = ''; } };
+function pauseLearning() { return new Promise(ok => { if (!learnOn) return ok(); learnWait = ok; W.postMessage({ type: 'learn', on: false }); setTimeout(ok, 8000); }); }
+
 // ================= live updates
 let lastMod = null, checked = Date.now();
 function banner(t, ms = 4500) { $('upd').textContent = t; $('upd').hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => $('upd').hidden = true, ms); }
@@ -194,11 +225,11 @@ async function checkLive() {
   try {
     const r = await fetch('manifest.json?live=' + Date.now(), { cache: 'no-store' });
     if (r.ok) { const nm = await r.json();
-      if (man && nm.built !== man.built && !writing) { banner('A newer brain was just uploaded. Loading it…');
+      if (man && nm.built !== man.built && !writing) { banner('A newer brain was just uploaded. Loading it…'); await pauseLearning();
         W.terminate(); W = new Worker('worker.js?v=' + Date.now()); W.onmessage = onMsg; W.postMessage({ type: 'load' }); } }
     const h = await fetch('index.html?live=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
     const lm = h.headers.get('last-modified') || h.headers.get('etag');
-    if (lastMod && lm && lm !== lastMod && !writing) { banner('This page was updated. Reloading…'); setTimeout(() => location.reload(), 1200); }
+    if (lastMod && lm && lm !== lastMod && !writing) { banner('This page was updated. Reloading…'); await pauseLearning(); setTimeout(() => location.reload(), 600); }
     if (lm) lastMod = lm; checked = Date.now();
   } catch (e) {}
 }
@@ -276,7 +307,7 @@ const GAP = 5;
 function floorY(l) { return (l - (NL - 1) / 2) * GAP; }
 function buildBrain() {
   if (!man) return; NL = man.cfg.L; NW = man.cfg.W; shape = gridShape(NW);
-  HOME.set(0, 1, Math.max(12, NL * GAP * 1.5)); if (view === 'N' && !follow) { ctl.target.set(0, 0, 0); cam.position.copy(HOME); } BASE = HOME.length();
+  HOME.set(0, 1, Math.max(12, NL * GAP * 1.5)); if (!built1 && view === 'N' && !follow) { ctl.target.set(0, 0, 0); cam.position.copy(HOME); } built1 = true; BASE = HOME.length();
   gridC = [...Array(NW)].map((_, i) => gridSpot(i, shape).map((v, k) => shape[k] > 1 ? ((v / (shape[k] - 1)) * 2 - 1) * 0.85 : 0));
   hue = [...Array(NW)].map((_, i) => new THREE.Color().setHSL(i / NW * 0.92, 0.9, 0.6));
   lattice = []; const gs = [...Array(NW)].map((_, i) => gridSpot(i, shape));
@@ -285,6 +316,14 @@ function buildBrain() {
   if (nMesh) { scene.remove(nMesh); nMesh.dispose(); }
   nMesh = new THREE.InstancedMesh(nGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), N); nMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(nMesh);
   NP = Array.from({ length: N }, () => new THREE.Vector3());
+  rebuildLinks(); buildThinking();
+  floorTags.forEach(s => scene.remove(s)); floorTags = [...Array(NL)].map((_, l) => { const s = sprite(`floor ${l + 1}`, { font: '600 44px "Space Grotesk", sans-serif', color: '#9aa3bd' }, 0.35); scene.add(s); return s; });
+  const total = lattice.length / 2 * NL + learned.length / 2 + (NL - 1) * NW;
+  $('stats').textContent += ` · ${total.toLocaleString()} lines drawn`;
+  selN = -1; latKey = ''; showDetail();
+}
+let built1 = false, tMesh = null, TP = [], tHome = [];
+function rebuildLinks() {
   // learned links (coloured by where they start)
   learned = []; const cols = [];
   if (neu) neu.layers.forEach((L, l) => { const mx = Math.max(...L.links.map(x => Math.abs(x[2]))) || 1;
@@ -293,11 +332,20 @@ function buildBrain() {
   learnBase = new Float32Array(cols);
   learnGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(learned.length * 3), 3));
   learnGeo.setAttribute('color', new THREE.BufferAttribute(learnBase.slice(), 3));
-  floorTags.forEach(s => scene.remove(s)); floorTags = [...Array(NL)].map((_, l) => { const s = sprite(`floor ${l + 1}`, { font: '600 44px "Space Grotesk", sans-serif', color: '#9aa3bd' }, 0.35); scene.add(s); return s; });
-  const total = lattice.length / 2 * NL + learned.length / 2 + (NL - 1) * NW;
-  $('stats').textContent += ` · ${total.toLocaleString()} lines drawn`;
-  selN = -1; latKey = ''; showDetail();
 }
+// thinking neurons: the ones that grow. Each floor's sit in shells around it, near their home neuron.
+const tGeo = new THREE.SphereGeometry(0.018, 8, 6);
+function buildThinking() {
+  if (!man || !NW) return; const hid = hidNow.length ? hidNow : (man.cfg.hid || []); if (!hid.length) return;
+  const first = !tMesh, t0 = performance.now();
+  if (tMesh) { scene.remove(tMesh); tMesh.dispose(); }
+  const n = hid.reduce((a, b) => a + b, 0); tHome = [];
+  hid.forEach((H, l) => { for (let h = 0; h < H; h++) { const key = l + ':' + h; if (!(key in tMeshBorn)) tMeshBorn[key] = first ? -1e9 : t0;
+    tHome.push([l, h % NW, 1.3 + 0.22 * Math.floor(h / NW), h, tMeshBorn[key]]); } });
+  tMesh = new THREE.InstancedMesh(tGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }), n); tMesh.frustumCulled = false; scene.add(tMesh);
+  TP = Array.from({ length: n }, () => new THREE.Vector3());
+}
+const tMeshBorn = {};
 let wordMesh = null, wordP = [], wordLabels = [], trailGeo = new THREE.BufferGeometry(), thoughtS = sprite('◯', { font: '300 90px sans-serif', color: '#ffc56b' }, 0.34);
 trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(81 * 3), 3));
 const trailL = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xffc56b, transparent: true, opacity: 0.85 })); trailL.frustumCulled = false; scene.add(trailL, thoughtS);
@@ -409,7 +457,7 @@ function draw(now) {
     CE6.forEach(([i, j], e) => { p3(CV6[i], k, tmpA, y); p3(CV6[j], k, tmpB, y); a.set([tmpA.x, tmpA.y, tmpA.z, tmpB.x, tmpB.y, tmpB.z], e * 6); }); cubeGeo.attributes.position.needsUpdate = true; }
   const showN = view === 'N' && nMesh, showW = view === 'W' && wordMesh;
   [latL, learnL, upL, focusL, ring, activity].forEach(o => o.visible = !!showN); if (nMesh) nMesh.visible = !!showN; floorTags.forEach(s => s.visible = !!showN);
-  if (!showN) nLabels.forEach(s => s.visible = false);
+  if (!showN) nLabels.forEach(s => s.visible = false); if (tMesh && !showN) tMesh.visible = false;
   trailL.visible = thoughtS.visible = !!showW && trail.length > 0; if (wordMesh) wordMesh.visible = !!showW; if (!showW) wordLabels.forEach(s => s.visible = false);
   let followPos = null;
   if (showN) {
@@ -424,6 +472,13 @@ function draw(now) {
         nMesh.setColorAt(j, col); if (a > 0 && !dim) { cx += NP[j].x * a; cy += NP[j].y * a; cz += NP[j].z * a; ws += a; } }
       floorTags[l].position.set(-4.2, y + 1.2, 0); floorTags[l].material.opacity = dim ? 0.3 : 1; }
     nMesh.instanceMatrix.needsUpdate = true; if (nMesh.instanceColor) nMesh.instanceColor.needsUpdate = true;
+    if (tMesh) { tMesh.visible = true; const tc = [0, 0, 0, 0, 0, 0];
+      for (let k = 0; k < tHome.length; k++) { const [l, i, sh, h, born] = tHome[k], dim = layerSel >= 0 && l !== layerSel;
+        for (let q = 0; q < 6; q++) tc[q] = gridC[i][q] * sh; p3(tc, 1, TP[k], floorY(l));
+        const age = (now - born) / 1000, fresh = age < 10 ? 1 - age / 10 : 0, s = (dim ? 0.6 : 1) * (1 + 2.5 * fresh);
+        mtx.makeScale(s, s, s).setPosition(TP[k]); tMesh.setMatrixAt(k, mtx);
+        col.copy(hue[i]).multiplyScalar(dim ? 0.08 : 0.28); if (fresh) col.lerp(tmpCol.setRGB(1, 0.77, 0.42), fresh); tMesh.setColorAt(k, col); }
+      tMesh.instanceMatrix.needsUpdate = true; if (tMesh.instanceColor) tMesh.instanceColor.needsUpdate = true; }
     // lines
     if (latKey !== layerSel + '/' + NL + '/' + NW) { latKey = layerSel + '/' + NL + '/' + NW; latIdx = []; for (let l = 0; l < NL; l++) if (layerSel < 0 || l === layerSel) for (let k = 0; k < lattice.length; k++) latIdx.push(l * NW + lattice[k]); }
     setLines(latGeo, latIdx, NP); latL.material.opacity = layerSel < 0 ? 0.05 : 0.14;
