@@ -156,16 +156,19 @@ a{color:var(--teal)}
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const $ = id => document.getElementById(id);
-let W = new Worker('worker.js');
+const BUILD = '2026-12-13b';
+let W = new Worker('worker.js?v=' + BUILD);
 let man = null, pts = [], neu = null, trail = [], view = 'N', layerSel = -1, writing = false, acts = null, actHist = [];
 
 // ================= the brain worker
 function onMsg(e) {
   const m = e.data;
-  if (m.type === 'progress') { $('loadBox').style.display = ''; $('bar').firstChild.style.width = (100 * m.i / m.n) + '%';
+  if (m.type === 'progress') { if (!man) $('sub').textContent = m.i < m.n ? `Downloading the brain: chunk ${m.i + 1} of ${m.n}…` : 'Waking the brain up…'; $('loadBox').style.display = ''; $('bar').firstChild.style.width = (100 * m.i / m.n) + '%';
     $('msg').textContent = m.i < m.n ? `Downloading brain chunk ${m.i + 1} of ${m.n} (${m.mb.toFixed(0)} MB total, saved after the first visit)…` : 'Waking the brain up…'; }
   if (m.type === 'untrained') { $('msg').textContent = 'The XL brain hasn’t been trained and uploaded yet.'; $('sub').textContent = 'not trained yet'; }
-  if (m.type === 'error') { $('msg').textContent = 'Problem: ' + m.msg; setBusy(false); }
+  if (m.type === 'error') {
+    if (!man && !m.safe) { $('sub').textContent = 'Load hit a problem (' + m.msg + '). Trying again fresh…'; W.postMessage({ type: 'load', safe: true }); return; }
+    $('msg').textContent = 'Problem: ' + m.msg; if (!man) $('sub').textContent = 'Could not load the brain: ' + m.msg; setBusy(false); }
   if (m.type === 'ready') {
     man = m.man; hidNow = m.hid || man.cfg.hid || []; linksNow = m.links || man.links || 0; if (m.note) banner(m.note, 7000);
     if (m.localSteps) $('learnMsg').textContent = `This device has learned ${m.localSteps.toLocaleString()} extra steps on top of the uploaded brain.`; $('loadBox').style.display = 'none'; setBusy(writing);
@@ -198,7 +201,9 @@ function onMsg(e) {
   if (m.type === 'end') { const s = document.createElement('div'); s.className = 'p'; s.textContent = '\n(' + m.why + ')'; $('out').appendChild(s); }
   if (m.type === 'done') setBusy(false);
 }
-W.onmessage = onMsg; W.postMessage({ type: 'load' });
+function workerErr(e) { const t = 'Could not load the brain (' + ((e && e.message) || 'the brain helper failed to start') + '). Press Ctrl+F5 to retry.'; $('sub').textContent = t; $('msg').textContent = t; }
+W.onmessage = onMsg; W.onerror = workerErr; W.postMessage({ type: 'load' });
+setTimeout(() => { if (!man) $('sub').textContent += ' (taking long: press Ctrl+F5 if it stays stuck)'; }, 30000);
 function setBusy(b) { writing = b; $('go').disabled = b || !man; $('stop').disabled = !b; }
 $('go').onclick = () => { const p = $('prompt').value; $('out').innerHTML = ''; trail = []; actHist = [];
   const s = document.createElement('span'); s.className = 'p'; s.textContent = p; $('out').appendChild(s);
@@ -226,7 +231,7 @@ async function checkLive() {
     const r = await fetch('manifest.json?live=' + Date.now(), { cache: 'no-store' });
     if (r.ok) { const nm = await r.json();
       if (man && nm.built !== man.built && !writing) { banner('A newer brain was just uploaded. Loading it…'); await pauseLearning();
-        W.terminate(); W = new Worker('worker.js?v=' + Date.now()); W.onmessage = onMsg; W.postMessage({ type: 'load' }); } }
+        W.terminate(); W = new Worker('worker.js?v=' + Date.now()); W.onmessage = onMsg; W.onerror = workerErr; W.postMessage({ type: 'load' }); } }
     const h = await fetch('index.html?live=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
     const lm = h.headers.get('last-modified') || h.headers.get('etag');
     if (lastMod && lm && lm !== lastMod && !writing) { banner('This page was updated. Reloading…'); await pauseLearning(); setTimeout(() => location.reload(), 600); }

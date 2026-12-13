@@ -1,4 +1,5 @@
-importScripts('engine.js', 'learner.js');
+const V = self.location.search || '?v=0';
+importScripts('engine.js' + V, 'learner.js' + V);
 let tok, brain, man, ids = [], stop = false, busy = false;
 let masks = null;                 // which links exist (per floor)
 let learner = null, learning = false, learnData = null, backend = '', localSteps = 0, dirty = false;
@@ -13,18 +14,19 @@ async function getChunk(url, cache) {
 // ---------- saving what it learned on this device (IndexedDB)
 function db() { return new Promise((ok, no) => { const r = indexedDB.open('xl-learn', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
-async function dbGet() { try { const d = await db(); return await new Promise(ok => { const q = d.transaction('s').objectStore('s').get('brain'); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); } catch (e) { return null; } }
+async function dbGet() { return Promise.race([dbGet0(), new Promise(ok => setTimeout(() => ok(null), 3000))]); }
+async function dbGet0() { try { const d = await db(); return await new Promise(ok => { const q = d.transaction('s').objectStore('s').get('brain'); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); } catch (e) { return null; } }
 async function dbPut(v) { try { const d = await db(); await new Promise(ok => { const t = d.transaction('s', 'readwrite'); v == null ? t.objectStore('s').delete('brain') : t.objectStore('s').put(v, 'brain'); t.oncomplete = ok; t.onerror = ok; }); } catch (e) {} }
 
 function hidOf() { return brain.hid.slice(); }
 function linkCount() { let n = 0; for (const k in masks) { const a = masks[k].data; for (let i = 0; i < a.length; i++) n += a[i]; } return n; }
 
-async function load() {
+async function load(safe) {
   const r = await fetch('manifest.json', { cache: 'no-store' });
   if (!r.ok) { postMessage({ type: 'untrained' }); return; }
   man = await r.json();
   let cache = null;
-  try {
+  if (!safe) try {
     const name = 'xl-' + man.built; cache = await caches.open(name);
     for (const k of await caches.keys()) if (k.startsWith('xl-') && k !== name) caches.delete(k);
   } catch (e) { cache = null; }
@@ -38,7 +40,7 @@ async function load() {
   tok = new XL.Tokenizer(await (await fetch('tokenizer.json?v=' + encodeURIComponent(man.built))).json());
   brain = new XL.Brain(man, all.buffer); masks = brain.maskArrays();
   // anything this device learned on top of this exact brain?
-  const saved = await dbGet(); let note = null;
+  const saved = safe ? null : await dbGet(); let note = safe ? 'Loaded in safe mode (fresh download, without this device’s saved learning).' : null;
   if (saved && saved.base === man.built) {
     brain = new XL.Brain(Object.assign({}, man, { cfg: saved.cfg }), null, saved.floats); masks = saved.masks; localSteps = saved.local || 0;
     man.cfg = saved.cfg; man.step = saved.step;
@@ -141,7 +143,7 @@ async function save() {
 
 onmessage = e => {
   const m = e.data;
-  if (m.type === 'load') load().catch(err => postMessage({ type: 'error', msg: String(err.message || err) }));
+  if (m.type === 'load') load(m.safe).catch(err => postMessage({ type: 'error', msg: String((err && err.message) || err), safe: !!m.safe }));
   if (m.type === 'write') write(m.prompt, m.n, m.temp, m.topk).catch(err => { busy = false; postMessage({ type: 'error', msg: String(err.message || err) }); });
   if (m.type === 'stop') stop = true;
   if (m.type === 'learn') { if (m.on) startLearning(); else learning = false; }
