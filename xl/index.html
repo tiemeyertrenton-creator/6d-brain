@@ -156,13 +156,13 @@ a{color:var(--teal)}
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const $ = id => document.getElementById(id);
-const BUILD = '2026-12-13b';
+const BUILD = '2026-12-13c';
 let W = new Worker('worker.js?v=' + BUILD);
 let man = null, pts = [], neu = null, trail = [], view = 'N', layerSel = -1, writing = false, acts = null, actHist = [];
 
 // ================= the brain worker
 function onMsg(e) {
-  const m = e.data;
+  const m = e.data; try { dispatchEvent(new CustomEvent('xl', { detail: m })); } catch (er) {}
   if (m.type === 'progress') { if (!man) $('sub').textContent = m.i < m.n ? `Downloading the brain: chunk ${m.i + 1} of ${m.n}…` : 'Waking the brain up…'; $('loadBox').style.display = ''; $('bar').firstChild.style.width = (100 * m.i / m.n) + '%';
     $('msg').textContent = m.i < m.n ? `Downloading brain chunk ${m.i + 1} of ${m.n} (${m.mb.toFixed(0)} MB total, saved after the first visit)…` : 'Waking the brain up…'; }
   if (m.type === 'untrained') { $('msg').textContent = 'The XL brain hasn’t been trained and uploaded yet.'; $('sub').textContent = 'not trained yet'; }
@@ -537,4 +537,5 @@ requestAnimationFrame(draw);
 addEventListener('keydown', e => { if (e.key.startsWith('Arrow') && !/TEXTAREA|SELECT|INPUT/.test(e.target.tagName)) e.preventDefault(); });
 </script>
 <script type="module" src="coder.js?v=3"></script>
+<script src="growth.js?v=1"></script>
 </body></html>
