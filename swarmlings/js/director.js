@@ -21,7 +21,8 @@
   G.ensureCreature = function (c) {
     const P = c.parent ? G.byId(c.parent) : null;
     G.initGenes(c, P);
-    c.fun = c.fun ?? 70; c.habits = c.habits || {}; c.treat = c.treat || 0; c.inv = c.inv || {};
+    // petting and scolding were removed, so trained habits are cleared
+    c.fun = c.fun ?? 70; c.habits = {}; c.treat = 0; c.inv = c.inv || {};
     c.kids = c.kids || [];
   };
   G.geneText = c => Object.entries(c.genes || {}).map(([k, v]) => `${G.GENE_LABEL[k]} ${v.toFixed(2)}`).join(' · ');
@@ -64,14 +65,17 @@
 
   // ---------- storyteller ----------
   G.TELLERS = {
-    calm: { name: 'Calm Cleo', desc: 'mostly good surprises, rare small troubles', badChance: 0.25, gap: [200, 320] },
-    classic: { name: 'Classic Cass', desc: 'calm stretches, then rising trouble, then a breather', badChance: 0.55, gap: [140, 240] },
-    wild: { name: 'Wild Randy', desc: 'anything can happen at any time', badChance: 0.6, gap: [70, 200] }
+    calm: { name: 'Calm Cleo', desc: 'a happy surprise now and then', badChance: 0, gap: [240, 360] },
+    classic: { name: 'Classic Cass', desc: 'regular happy surprises', badChance: 0, gap: [150, 250] },
+    wild: { name: 'Wild Randy', desc: 'surprises all the time', badChance: 0, gap: [60, 140] }
   };
   const dir = G.dir = {};
   dir.init = function (S) {
     S.dir = S.dir || { teller: 'classic', tension: 0, next: S.t + 150, history: [] };
-    S.crises = S.crises || [];
+    // disasters that only the Hand could fix were removed, so clear any left over in older saves
+    S.crises = [];
+    for (const h of S.houses) h.fire = 0;
+    for (const c of S.cr) { c.sick = 0; c.lost = 0; c.panic = 0; }
   };
   const active = k => G.S.crises.some(c => c.type === k);
 
@@ -94,17 +98,9 @@
 
   dir.update = function (dt) {
     const S = G.S, T = G.TELLERS[S.dir.teller] || G.TELLERS.classic;
-    if (!S.crises.length) S.dir.tension = Math.min(100, S.dir.tension + dt * 0.25);
-    updateCrises(dt);
     if (S.t < S.dir.next || S.crises.length || G.ui.busy() || G.alive().length < 4) return;
     // classic storyteller: the longer it has been calm, the more likely trouble is
-    const badP = S.dir.teller === 'classic' ? T.badChance * (0.3 + S.dir.tension / 70) : T.badChance;
-    const struggling = G.alive().length < 8 || G.alive().reduce((a, c) => a + c.j, 0) / G.alive().length < 35;
-    if (Math.random() < badP && !struggling) {
-      const [k, e] = pickW(BAD);
-      if (e) { const cr = e.start(S); cr.t = S.t; S.crises.push(cr); G.log(cr.text, 'crisis'); G.ui.toast(cr.text); G.ui.crisisBanner(); S.dir.tension = 0; S.dir.history.unshift({ t: S.t, k }); }
-      S.dir.next = S.t + G.rnd(T.gap[0], T.gap[1]) * 1.3; // a breather after trouble
-    } else {
+    {
       const [k, e] = pickW(GOOD); const msg = e.run();
       if (msg) { G.log(msg, 'good'); G.ui.toast(msg); S.dir.history.unshift({ t: S.t, k }); }
       S.dir.next = S.t + G.rnd(T.gap[0], T.gap[1]);

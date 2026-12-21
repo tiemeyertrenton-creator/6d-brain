@@ -58,11 +58,11 @@
       const c = G.byId(G.sel.c); if (!c || c.dying) { G.sel = null; card.classList.add('hidden'); return; }
       const h = G.houseOf(c), f = G.bestFriend(c);
       card.innerHTML = `<h3><span class="dot" style="background:${G.hsl(c.hue, 65, 60)}"></span>${E(c.name)}<small style="font-weight:400;color:var(--mute);font-size:14px">${G.PERS[c.pers].label} · ${G.JOBS[c.job].label}</small><button class="x" data-a="close" aria-label="Close">×</button></h3>
-        <div class="acts"><button class="pri" data-a="talk">Talk</button><button data-a="pet" title="Reward what they are doing">Pet</button><button data-a="scold" title="Discourage what they are doing">Scold</button><button data-a="feed">Feed</button>${h ? '<button data-a="home">Home</button>' : ''}<button data-a="site">Website</button><button data-a="follow" class="${ui.follow === c.id ? 'on' : ''}">Follow</button></div>
+        <div class="acts"><button class="pri" data-a="talk">Talk</button><button data-a="feed">Feed</button>${h ? '<button data-a="home">Home</button>' : ''}<button data-a="site">Website</button><button data-a="follow" class="${ui.follow === c.id ? 'on' : ''}">Follow</button></div>
         <div class="bars">${bar('Fed', 100 - c.h, c.h > 70 ? '#ff5c5c' : '#7ed957')}${bar('Joy', c.j, '#ff6fae')}${bar('Energy', c.e, '#ffd166')}${bar('Social', 100 - c.soc, '#00bbf9')}${bar('Fun', c.fun ?? 50, '#c77dff')}</div>
         <div class="sub">${E(G.activity(c))} · feeling ${E(c.mood)} · ${c.glim} glimmers${h ? ' · lives at ' + E(h.name) : ' · no home yet'}${f ? ' · best friend ' + E(f.name) : ''}</div>
         <div class="sub">Carrying: ${E(G.eco.invText(c.inv))} · favorite food: ${E(G.GOODS[G.eco.fav(c)].name.toLowerCase())}</div>
-        <div class="sub">💭 ${E(c.why || 'thinking')}${c.sick ? ' · <b style="color:#7ed957">has the Sniffles, tap them to heal</b>' : ''}${c.lost ? ' · <b>LOST</b>' : ''} · gen ${c.gen || 1} · ${E(G.geneText(c))}${habitLine(c)}</div>`;
+        <div class="sub">💭 ${E(c.why || 'thinking')}${c.sick ? ' · <b style="color:#7ed957">has the Sniffles, tap them to heal</b>' : ''}${c.lost ? ' · <b>LOST</b>' : ''} · gen ${c.gen || 1} · ${E(G.geneText(c))}</div>`;
     } else if (G.sel.h) {
       const h = G.houseById(G.sel.h); if (!h) { G.sel = null; card.classList.add('hidden'); return; }
       const res = h.residents.map(id => G.byId(id)).filter(Boolean);
@@ -80,8 +80,6 @@
     if (a === 'close') { G.sel = null; ui.follow = null; ui.renderCard(); return; }
     const c = G.sel.c ? G.byId(G.sel.c) : null;
     if (a === 'talk' && c) { G.chat.setTarget(c.id); ui.setTab('chat'); ui.expand(true); setTimeout(() => $('chatIn').focus(), 100); }
-    if (a === 'pet' && c) { pet(c); const h = G.train(c, true); ui.toast(h ? c.name + ' will do more ' + G.HABIT_LABEL[h] + '.' : c.name + ' feels loved.'); }
-    if (a === 'scold' && c) { const h = G.train(c, false); c.j = Math.max(0, c.j - 8); G.bubble(c, G.pick(['sorry...', 'okay okay', 'hmph']), 1.6); ui.toast(h ? c.name + ' will do less ' + G.HABIT_LABEL[h] + '.' : c.name + ' looks confused. Scold them while they are doing something.'); }
     if (a === 'feed' && c) { G.dropFood(4, { x: c.x, y: c.y + 0.6 }); ui.toast('Berries for ' + c.name + '!'); }
     if (a === 'home' && c) { const h = G.houseOf(c); if (h) ui.selectHouse(h, true); return; }
     if (a === 'site' && c) { ui.setTab('net'); G.net.go('swarm://' + c.name.toLowerCase()); ui.expand(true); }
@@ -139,7 +137,7 @@
     }
     if (hit.c && hit.c.sick) { G.dir.rescue('sick', hit.c); ui.selectCreature(hit.c); return; }
     if (hit.c && hit.c.lost) { G.dir.rescue('lost', hit.c); return; }
-    if (hit.c) { ui.selectCreature(hit.c); pet(hit.c); return; }
+    if (hit.c) { ui.selectCreature(hit.c); return; }
     if (hit.h && hit.h.fire) { G.dir.rescue('fire', hit.h); return; }
     if (hit.h) { ui.selectHouse(hit.h); return; }
     if (hit.mess) { S.mess.splice(S.mess.indexOf(hit.mess), 1); G.fx.burst(hit.mess.x, hit.mess.y, '#ffffff', 4); return; }

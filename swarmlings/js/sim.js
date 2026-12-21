@@ -453,6 +453,8 @@
     if (G.isNight() || c.h > 40 || c.j < 55 || c.e < 35 || c.age < 50 || c.g < 1 || pop >= 80) return;
     const homeless = G.alive().filter(o => !o.home).length;
     if (homeless >= 2 + Math.floor(pop / 12) || !G.chance(dt * 0.02)) return;
+    // swarmlings only split when the storehouse can feed another mouth
+    if (pop > 12 && G.eco.foodStock() < pop * 0.5) return;
     const pers = G.chance(0.6) ? c.pers : G.pick(G.PKEYS);
     const b = G.newCreature(pers, c.x + G.rnd(-0.3, 0.3), c.y + G.rnd(-0.3, 0.3), c);
     b.h = 40; c.h += 30; c.age = 0; S.born++;
