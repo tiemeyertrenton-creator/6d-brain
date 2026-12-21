@@ -544,7 +544,10 @@
     if (!G.alive().length) { const P = G.PLAZA; const n = G.newCreature(G.pick(G.PKEYS), P.x + 2, P.y + 2); G.log('A single new swarmling sprouts from the plaza. Try again.', 'birth'); const h = S.houses.find(h => h.built >= 1); if (h) G.joinHouse(h, n); }
     // milestones
     const m = G.mind();
-    if (S.ms < G.MS.length && m >= G.MS[S.ms].at) { G.ui.showHive(G.MS[S.ms]); S.ms++; return; }
+    // remember the last moment shown by its mind level, so older saves don't repeat ones they've seen
+    if (S.msAt === undefined) S.msAt = [0, 40, 70, 130, 210, 300, 420][Math.min(S.ms || 0, 6)];
+    const nextMs = G.MS.find(x => x.at > S.msAt);
+    if (nextMs && m >= nextMs.at) { G.ui.showHive(nextMs); S.msAt = nextMs.at; return; }
     // dilemmas
     S.nextDil -= dt;
     if (S.nextDil <= 0 && G.alive().length >= 4 && !G.ui.busy()) {

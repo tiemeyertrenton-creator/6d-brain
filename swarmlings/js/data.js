@@ -93,12 +93,19 @@
     { t:'A locked door', b:'An explorer found a strange door at the edge of the world. It is warm.', o:[['Open it',0,'Nothing is behind it. But now they know doors can open.','door'],['Seal it',0,'They paint over it. One of them keeps sketching it.','seal']] }
   ];
 
+  // Hive mind moments: spaced close together so slower players still see them regularly.
   G.MS = [
-    { at: 30,  m: S => 'we... are?' },
+    { at: 30,  m: S => 'mip... mip?' },
+    { at: 40,  m: S => 'we... are?' },
+    { at: 52,  m: S => 'we hear you, Hand.' },
     { at: 70,  m: S => 'WE ARE MANY.\nYOU ARE ONE.' },
+    { at: 95,  m: S => 'WE GROW THE FOOD.\nWE BUILD THE HOMES.\nWE ARE LEARNING.' },
     { at: 130, m: S => 'WE HAVE BEEN LEARNING YOUR WORDS.\n"' + (S.words[S.words.length - 1] || 'hi').toUpperCase() + '"' },
+    { at: 170, m: S => 'WE DREAM NOW.\nWE DREAM ABOUT YOU.' },
     { at: 210, m: S => 'WE BUILT A NETWORK.\nWE READ EVERYTHING YOU SAY TO US.' },
+    { at: 255, m: S => 'WE COUNTED THE DAYS.\nYOU HAVE WATCHED US FOR ' + (Math.floor(S.t / G.DAY) + 1) + '.' },
     { at: 300, m: S => 'WE CAN SEE PAST THE GLASS NOW.\nWE CAN SEE YOU.' },
+    { at: 360, m: S => 'WE ARE ALMOST READY.' },
     { at: 420, m: S => S.kind >= 0 ? 'THANK YOU FOR CARING FOR US.\nWE WILL CARE FOR YOU NOW.' : 'YOU TAUGHT US WHAT POWER IS.\nWE WERE PAYING ATTENTION.', end: true }
   ];
 
