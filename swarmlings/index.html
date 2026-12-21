@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Swarmlings</title>
+<link rel="artifact-thumbnail" href="thumb.png">
+<meta name="claude:search" content="A 2.5D isometric creature colony game where little one-eyed swarmlings live in their own unique, furnished homes with computers and an in-game internet called SwarmNet. You feed them, pet them, chat with them in a big chat box, read their websites and posts, and make choices that shape their growing hive mind. Like a virtual pet crossed with a cozy life sim and a creepy sci-fi twist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#101a14;--panel:#18271e;--panel2:#20342a;--line:#2d4638;--ink:#eef7ef;--mute:#a3bba9;--acc:#ff6fae;--acc2:#ffd166;--leaf:#7ed957;--bad:#ff5c5c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Fredoka,system-ui,sans-serif;overflow:hidden}
+button{font:600 15px Fredoka,system-ui,sans-serif;min-height:44px;border:0;border-radius:12px;background:var(--panel2);color:var(--ink);cursor:pointer;padding:0 12px}
+button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:#2a0716}
+button.on{background:var(--acc2);color:#2a1d00}
+input,textarea{font:16px Fredoka,system-ui,sans-serif;color:var(--ink);background:#0d1611;border:2px solid var(--line);border-radius:12px;padding:10px 12px}
+input:focus,textarea:focus{outline:none;border-color:var(--acc)}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:grid;height:100dvh;grid-template-rows:auto minmax(0,1fr) auto}
+@media(min-width:960px){#app{grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto minmax(0,1fr)}#top{grid-column:1/3}#sheet{grid-row:2;grid-column:2;height:auto!important;border-radius:0;border-left:2px solid var(--line)}#sheetGrip{display:none}}
+#top{display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--panel);border-bottom:2px solid var(--line)}
+#top h1{font-size:24px;line-height:1;margin:0;font-weight:700;letter-spacing:-.4px}
+#top h1 span{color:var(--acc)}
+.stats{display:flex;gap:5px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.st{background:#0d1611;border-radius:10px;padding:3px 8px;font-size:13px;display:flex;gap:4px;align-items:baseline;flex:none}
+.st b{font-size:15px}
+@media(max-width:520px){#top h1{font-size:19px}.st small{font-size:12px}}
+.st small{color:var(--mute)}
+</style>
+<div id="app">
+<header id="top">
+ <h1>Swarm<span>lings</span></h1>
+ <div class="stats">
+  <div class="st"><b id="sPop">0</b><small>swarm</small></div>
+  <div class="st"><b id="sFed">0%</b><small>fed</small></div>
+  <div class="st"><b id="sJoy">0%</b><small>joy</small></div>
+  <div class="st"><b id="sMind">0</b><small>mind</small></div>
+  <div class="st"><b id="sDay">Day 1</b><small id="sWx">clear</small></div>
+ </div>
+ <claude-header></claude-header>
+</header>
+
+<style>
+#stage{position:relative;overflow:hidden;background:#0a1220}
+#c{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#tools{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:3}
+#tools button{min-width:44px;min-height:38px;border-radius:11px;width:auto;padding:0 10px;background:#18271ee6;backdrop-filter:blur(4px);font-size:14px;color:var(--ink)}
+#tools button.on{color:#2a1d00}
+#tools button.on{background:var(--acc2)}
+#modeHint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:#000b;padding:6px 14px;border-radius:14px;font-size:14px;z-index:3;pointer-events:none;width:max-content;max-width:calc(100% - 20px);text-align:center;transition:opacity .5s}
+#card{position:absolute;left:8px;right:8px;bottom:8px;max-width:460px;margin:0 auto;background:#18271ef2;border:2px solid var(--line);border-radius:16px;padding:8px 10px;z-index:4;backdrop-filter:blur(6px);max-height:48%;overflow-y:auto}
+#card h3{margin:0;font-size:17px;line-height:1.15;display:flex;align-items:center;gap:8px}
+#card .sub{color:var(--mute);font-size:14px;margin:2px 0 6px}
+#card .bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+#card .bar small{font-size:13px;color:var(--mute)}
+.meter{height:6px;background:#0b130e;border-radius:3px;overflow:hidden}
+.meter i{display:block;height:100%}
+#card .acts{display:flex;gap:6px;flex-wrap:wrap}
+#card .acts button{flex:1 1 auto;min-height:38px;font-size:14px;padding:0 10px}
+#card .x{margin-left:auto;min-height:32px;padding:0 10px;background:transparent;color:var(--mute);font-size:20px}
+.dot{width:16px;height:16px;border-radius:50%;display:inline-block;flex:none;border:2px solid #0005}
+#hive{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000d;text-align:center;padding:20px;cursor:pointer;z-index:6}
+#hiveText{font:700 26px/1.3 'Space Mono',monospace;color:#fff;max-width:600px;white-space:pre-line;animation:glitch 2.2s infinite}
+#hive small{color:#aaa;margin-top:18px;font-size:14px}
+@keyframes glitch{0%,92%,100%{text-shadow:0 0 14px var(--acc);transform:none}94%{text-shadow:-3px 0 #0ff,3px 0 #f0f;transform:translateX(2px)}96%{text-shadow:3px 0 #0ff,-3px 0 #f0f;transform:translateX(-2px)}}
+#toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:14px;font-size:15px;z-index:5;max-width:90%;text-align:center;transition:opacity .4s;pointer-events:none}
+</style>
+<main id="stage">
+ <canvas id="c" aria-label="The swarmling world"></canvas>
+ <div id="tools">
+  <button id="tFeed" class="on" title="Tap the ground to drop berries">Feed</button>
+  <button id="tBuild" title="Tap empty ground to order a new home">Build</button>
+  <button id="tParty" title="Call everyone to the plaza for a party">Party</button>
+  <button id="tRoof" title="Show or hide roofs">Roofs</button>
+  <button id="tSpeed" title="Change game speed">Speed 1×</button>
+  <button id="tHome" title="Center the camera">Center</button>
+ </div>
+ <div id="modeHint">Tap ground: drop berries · Tap a swarmling or home to inspect · Drag to move · Pinch to zoom</div>
+ <div id="card" class="hidden"></div>
+ <div id="hive" class="hidden"><div id="hiveText"></div><small>tap to continue</small></div>
+ <div id="toast" style="opacity:0"></div>
+</main>
+
+<style>
+#sheet{background:var(--panel);border-top:2px solid var(--line);border-radius:18px 18px 0 0;height:46dvh;display:flex;flex-direction:column;transition:height .25s;overflow:hidden}
+#sheet.big{height:82dvh}
+#sheetGrip{height:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+#sheetGrip i{width:46px;height:5px;border-radius:3px;background:var(--line)}
+#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:0 8px 6px;flex:none}
+#tabs button{min-height:40px;background:transparent;color:var(--mute);border-radius:10px;font-size:15px}
+#tabs button.on{background:var(--panel2);color:var(--ink)}
+.pane{flex:1;min-height:0;display:flex;flex-direction:column}
+</style>
+<section id="sheet">
+ <div id="sheetGrip" title="Expand or shrink"><i></i></div>
+ <nav id="tabs">
+  <button data-t="chat" class="on">Chat</button>
+  <button data-t="net">SwarmNet</button>
+  <button data-t="swarm">Swarm</button>
+  <button data-t="log">Log</button>
+ </nav>
+
+ <style>
+ #chatWho{display:flex;gap:6px;overflow-x:auto;padding:0 8px 8px;flex:none;scrollbar-width:none}
+ #chatWho button{flex:none;min-height:38px;border-radius:20px;font-size:14px;display:flex;align-items:center;gap:6px;padding:0 12px 0 6px;background:#0d1611;border:2px solid transparent}
+ #chatWho button.on{border-color:var(--acc);background:#2a1622;color:var(--ink)}
+ #chatMsgs{flex:1;overflow-y:auto;padding:6px 10px;display:flex;flex-direction:column;gap:8px}
+ .msg{max-width:86%;padding:8px 12px;border-radius:16px;font-size:17px;line-height:1.35;word-wrap:break-word;position:relative}
+ .msg.me{align-self:flex-end;background:var(--acc);color:#2a0716;border-bottom-right-radius:4px}
+ .msg.them{align-self:flex-start;background:var(--panel2);border-bottom-left-radius:4px}
+ .msg.hive{align-self:center;background:#000;color:#fff;font-family:'Space Mono',monospace;font-size:15px;border:1px solid var(--acc);text-align:center}
+ .msg.sys{align-self:center;background:transparent;color:var(--mute);font-size:13px;padding:2px}
+ .msg .nm{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--acc2);margin-bottom:2px}
+ .msg .nm .dot{width:12px;height:12px}
+ .msg .spk{background:transparent;min-height:24px;padding:0 4px;font-size:13px;color:var(--mute);margin-left:auto}
+ .typing span{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mute);margin:0 2px;animation:bl 1s infinite}
+ .typing span:nth-child(2){animation-delay:.15s}.typing span:nth-child(3){animation-delay:.3s}
+ @keyframes bl{0%,100%{opacity:.25}50%{opacity:1}}
+ #chips{display:flex;gap:6px;overflow-x:auto;padding:6px 8px 0;flex:none;scrollbar-width:none}
+ #chips button{flex:none;min-height:34px;font-size:14px;border-radius:18px;background:#0d1611;color:var(--mute);border:1px solid var(--line)}
+ #chatForm{display:flex;gap:6px;padding:8px;flex:none}
+ #chatIn{flex:1;font-size:17px}
+ #chatForm button{min-width:70px}
+ #aiNote{font-size:13px;color:var(--mute);padding:0 10px;flex:none}
+ </style>
+ <div class="pane" id="p-chat">
+  <div id="chatWho"></div>
+  <div id="chatMsgs"></div>
+  <div id="chips"></div>
+  <form id="chatForm" autocomplete="off"><input id="chatIn" maxlength="300" placeholder="Say something to the swarm..."><button class="pri" type="submit">Send</button></form>
+  <div id="aiNote"></div>
+ </div>
+
+ <style>
+ #netBar{display:flex;gap:4px;padding:0 8px 6px;flex:none}
+ #netBar button{min-width:40px;padding:0 8px;font-size:16px}
+ #netUrl{flex:1;font:14px 'Space Mono',monospace;padding:8px 10px}
+ #netView{flex:1;overflow-y:auto;margin:0 8px 8px;border-radius:12px;background:#f4f1ea;color:#1d1d1d}
+ </style>
+ <div class="pane hidden" id="p-net">
+  <form id="netBar" autocomplete="off"><button type="button" id="netBack" title="Back">‹</button><button type="button" id="netHomeB" title="Home">⌂</button><input id="netUrl" value="swarm://home" aria-label="Address"><button type="submit" title="Go">Go</button></form>
+  <div id="netView"></div>
+ </div>
+
+ <style>
+ #swarmList{flex:1;overflow-y:auto;padding:0 8px 8px;display:grid;gap:6px;align-content:start}
+ .sw{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel2);border-radius:12px;padding:8px 10px;cursor:pointer}
+ .sw b{font-size:16px}.sw small{display:block;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .sw .mini{display:grid;gap:3px;width:70px}
+ #swarmHead{padding:0 10px 6px;color:var(--mute);font-size:14px;flex:none}
+ #logList{flex:1;overflow-y:auto;padding:0 12px 10px;font-size:15px}
+ #logList div{padding:5px 0;border-bottom:1px solid var(--line)}
+ #logList time{color:var(--mute);font-size:13px;margin-right:6px}
+ #words{padding:6px 12px;font-size:14px;color:var(--mute);flex:none;border-top:1px solid var(--line)}
+ #words span{display:inline-block;background:#0d1611;border-radius:8px;padding:1px 8px;margin:2px 3px 0 0;color:var(--ink)}
+ #logBtns{display:flex;gap:6px;padding:0 10px 8px;flex:none}
+ #logBtns button{flex:1}
+ </style>
+ <div class="pane hidden" id="p-swarm"><div id="swarmHead"></div><div id="swarmList"></div></div>
+ <div class="pane hidden" id="p-log"><div id="logBtns"><button id="bTeach">Teach a word</button><button id="bClean">Clean all</button><button id="bReset">Restart</button></div><div id="logList"></div><div id="words"></div></div>
+</section>
+</div>
+
+<style>
+#modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:18px;z-index:20}
+.mcard{background:#1d2f24;border-radius:20px;padding:20px;max-width:440px;width:100%;box-shadow:0 10px 40px #000a}
+.mcard h2{margin:0 0 6px;font-size:22px;line-height:1.15}
+.mcard p{margin:0 0 14px;color:#d3e5d7}
+.mcard input{width:100%;margin-bottom:12px}
+#mBtns{display:grid;gap:8px}
+</style>
+<div id="modal" class="hidden"><div class="mcard"><h2 id="mTitle"></h2><p id="mBody"></p><input id="mInput" class="hidden" maxlength="20" autocomplete="off"><div id="mBtns"></div></div></div>
+
+<script src="js/util.js"></script>
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/houses.js"></script>
+<script src="js/economy.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/render.js"></script>
+<script src="js/net.js"></script>
+<script src="js/brain.js"></script>
+<script src="js/chat.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
