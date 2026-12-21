@@ -150,7 +150,55 @@
   }
   ui.setMode = function (m) { ui.mode = m; $('tFeed').classList.toggle('on', m === 'feed'); $('tBuild').classList.toggle('on', m === 'build'); $('modeHint').textContent = m === 'build' ? 'Build mode: tap open grass to order a new home (15 glimmers)' : 'Tap ground: drop berries · Tap a swarmling or home to inspect · Drag to move · Pinch to zoom'; $('modeHint').style.opacity = 1; clearTimeout(ui.hintT); ui.hintT = setTimeout(() => $('modeHint').style.opacity = 0, 5000); };
 
-  ui.expand = function (big) { if (window.innerWidth >= 960) return; $('sheet').classList.toggle('big', big === undefined ? !$('sheet').classList.contains('big') : big); setTimeout(G.resize, 300); };
+  // ---------- the movable panel ----------
+  const MINI = 76; // just the handle and the tabs
+  const wide = () => window.innerWidth >= 960;
+  let sheetH = null, lastOpen = null;
+  try { const v = JSON.parse(localStorage.getItem('swarmlings-panel') || 'null'); if (v) { sheetH = v.h; lastOpen = v.open; } } catch (e) { }
+  function savePanel() { try { localStorage.setItem('swarmlings-panel', JSON.stringify({ h: sheetH, open: lastOpen, side: $('app').classList.contains('side-off') })); } catch (e) { } }
+  ui.setSheet = function (h, keep) {
+    const max = Math.round(window.innerHeight * 0.88);
+    h = G.clamp(Math.round(h), MINI, max);
+    sheetH = h; if (h > MINI + 40 && !keep) lastOpen = h;
+    const sh = $('sheet'); sh.style.height = h + 'px'; sh.classList.toggle('mini', h <= MINI + 4);
+    $('hideSheet').textContent = h <= MINI + 4 ? '▴' : '▾';
+    $('hideSheet').title = h <= MINI + 4 ? 'Show this panel' : 'Hide this panel';
+    savePanel(); setTimeout(G.resize, 280);
+  };
+  ui.panelHidden = () => wide() ? $('app').classList.contains('side-off') : (sheetH !== null && sheetH <= MINI + 4);
+  ui.hidePanel = function () {
+    if (wide()) { $('app').classList.add('side-off'); $('openPanel').classList.remove('hidden'); savePanel(); setTimeout(G.resize, 50); return; }
+    ui.setSheet(MINI, true);
+  };
+  ui.showPanel = function (big) {
+    if (wide()) { $('app').classList.remove('side-off'); $('openPanel').classList.add('hidden'); savePanel(); setTimeout(G.resize, 50); return; }
+    ui.setSheet(big ? window.innerHeight * 0.82 : (lastOpen || window.innerHeight * 0.46));
+  };
+  ui.expand = function (big) {
+    if (wide()) { if (big !== false) ui.showPanel(); return; }
+    if (big === undefined) { ui.panelHidden() ? ui.showPanel() : ui.hidePanel(); return; }
+    if (big) ui.showPanel(true); else ui.setSheet(window.innerHeight * 0.46);
+  };
+  function bindPanel() {
+    const grip = $('sheetGrip'), sh = $('sheet');
+    let start = null;
+    grip.addEventListener('pointerdown', e => { grip.setPointerCapture(e.pointerId); start = { y: e.clientY, h: sh.getBoundingClientRect().height, moved: false }; sh.classList.add('dragging'); });
+    grip.addEventListener('pointermove', e => { if (!start) return; const dy = e.clientY - start.y; if (Math.abs(dy) > 6) start.moved = true; if (start.moved) { const h = G.clamp(start.h - dy, MINI, window.innerHeight * 0.88); sh.style.height = h + 'px'; sh.classList.toggle('mini', h <= MINI + 4); } });
+    const end = e => {
+      if (!start) return; sh.classList.remove('dragging');
+      if (!start.moved) ui.expand();
+      else { const h = sh.getBoundingClientRect().height; ui.setSheet(h < MINI + 50 ? MINI : h); }
+      start = null;
+    };
+    grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+    $('hideSheet').onclick = () => ui.panelHidden() ? ui.showPanel() : ui.hidePanel();
+    $('openPanel').onclick = () => ui.showPanel();
+    // tapping a tab while the panel is tucked away opens it again
+    $('tabs').addEventListener('click', e => { if (e.target.closest('[data-t]') && ui.panelHidden() && !wide()) ui.showPanel(); });
+    try { const v = JSON.parse(localStorage.getItem('swarmlings-panel') || 'null'); if (v && v.side && wide()) ui.hidePanel(); } catch (e) { }
+    if (sheetH && !wide()) ui.setSheet(sheetH, true);
+    window.addEventListener('resize', () => { if (!wide() && sheetH) ui.setSheet(Math.min(sheetH, window.innerHeight * 0.88), true); if (!wide()) $('openPanel').classList.add('hidden'); else if ($('app').classList.contains('side-off')) $('openPanel').classList.remove('hidden'); });
+  }
 
   // ---------- swarm list + log ----------
   ui.renderSwarm = function () {
@@ -182,14 +230,14 @@
     bindInput(cv);
     $('card').addEventListener('click', cardClick);
     $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) ui.setTab(b.dataset.t); });
-    $('sheetGrip').onclick = () => ui.expand();
+    bindPanel();
     $('tFeed').onclick = () => ui.setMode('feed');
     $('tBuild').onclick = () => ui.setMode(ui.mode === 'build' ? 'feed' : 'build');
     $('tParty').onclick = () => { G.S.party = 45; for (const c of G.alive()) { if (!(c.task && c.task.k === 'sleep')) { c.task = null; c.path = []; } } G.log('You threw a party at the plaza!', 'party'); ui.toast('Party at the plaza!'); };
     $('tRoof').onclick = () => { ui.roofs = !ui.roofs; $('tRoof').classList.toggle('on', ui.roofs); ui.renderCard(); };
     $('tSpeed').onclick = () => { G.speed = G.speed === 4 ? 1 : (G.speed || 1) * 2; $('tSpeed').textContent = 'Speed ' + G.speed + '×'; $('tSpeed').classList.toggle('on', G.speed > 1); };
     $('tHome').onclick = () => { ui.follow = null; G.centerOn(G.PLAZA.x + 2, G.PLAZA.y + 2); G.cam.z = 1; };
-    $('swarmList').addEventListener('click', e => { const r = e.target.closest('[data-id]'); if (!r) return; const c = G.byId(+r.dataset.id); if (c) ui.selectCreature(c, true); if (window.innerWidth < 960) ui.expand(false); });
+    $('swarmList').addEventListener('click', e => { const r = e.target.closest('[data-id]'); if (!r) return; const c = G.byId(+r.dataset.id); if (c) ui.selectCreature(c, true); if (!wide() && !ui.panelHidden()) ui.setSheet(Math.min(sheetH || 9999, window.innerHeight * 0.46)); });
     $('hive').addEventListener('click', () => {
       $('hive').classList.add('hidden'); hiveOpen = false;
       if ($('hive').dataset.end) { G.S.ended = true; ui.modal('The hive is awake', G.S.kind >= 0 ? 'You raised a gentle mind. It is grateful, and it is watching over you now.' : 'You raised a hard mind. It learned from how you treated it.', [{ t: 'Keep playing', fn: () => { } }, { t: 'Start a new world', fn: () => G.restart() }]); }
