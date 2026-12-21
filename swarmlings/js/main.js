@@ -30,7 +30,7 @@
   function adopt(state) {
     G.S = state;
     G.setWorldSize(state.N || 28); G.S.N = G.N;
-    G.rebuildGrid(); G.eco.init(G.S); for (const c of G.S.cr) c.inv = c.inv || {};
+    G.rebuildGrid(); G.eco.init(G.S); G.dir.init(G.S); for (const c of G.S.cr) G.ensureCreature(c);
     G.sel = null; G.ui.follow = null; G.chatTarget = 'all';
     G.centerOn(G.PLAZA.x + 2, G.PLAZA.y + 2);
     G.chat.render(); G.ui.renderCard();
@@ -62,7 +62,7 @@
     G.initRender(cv);
     const hot = window.claude && window.claude.hot;
     const saved = (hot && hot.data && valid(hot.data.S) ? hot.data.S : null) || loadLocal();
-    if (saved) { G.S = saved; G.setWorldSize(saved.N || 28); G.S.N = G.N; G.rebuildGrid(); G.eco.init(G.S); for (const c of G.S.cr) c.inv = c.inv || {}; } else G.freshState();
+    if (saved) { G.S = saved; G.setWorldSize(saved.N || 28); G.S.N = G.N; G.rebuildGrid(); G.eco.init(G.S); G.dir.init(G.S); for (const c of G.S.cr) G.ensureCreature(c); } else G.freshState();
     lastDay = Math.floor(G.S.t / G.DAY);
     G.chatTarget = 'all';
     G.ui.bind(cv); G.chat.bind(); G.net.bind();

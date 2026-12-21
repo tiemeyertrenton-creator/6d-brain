@@ -117,6 +117,9 @@
     { id: 'computer', re: /\b(computer|internet|swarmnet|online|post|pc)\b/, f: c => ({ t: `i have ${G.S.net.posts.filter(p => p.by === c.id).length} posts on SwarmNet! going to check my feed`, act: 'use_computer' }) },
     { id: 'help', re: /\b(help|what can you do|commands|what can i say)\b/, f: () => ({ t: 'you can ask me how i am, about my home, my job, the farm, prices, or tell me to plant, fish, cook, sleep, dance, explore, or bring you a gift. you can also tell me your name or teach me words!' }) },
     { id: 'why', re: /^(why|how come|but why|why\?)/, f: c => { const T = talk(c); return T.why ? { t: T.why } : { t: G.pick(['because... that is just how it is', 'i do not know! good question', 'the mystics would know']) }; } },
+    { id: 'sick', re: /\b(sick|sniffles|ill|feel better|achoo)\b/, f: c => ({ t: c.sick ? 'achoo... i have the Sniffles. tap me so i feel better?' : (c.immune > G.S.t ? 'all better now, thanks to you!' : 'i feel healthy! knock on wood'), mood: c.sick ? -1 : 1 }) },
+    { id: 'family', re: /\b(family|parent|mom|dad|kids|children|genes|generation)\b/, f: c => { const p = c.parent ? G.byId(c.parent) : null, k = (c.kids || []).map(id => G.byId(id)).filter(Boolean); return { t: `i am generation ${c.gen || 1}. ${p ? 'my parent is ' + p.name + '.' : 'i was one of the first!'} ${k.length ? 'my kids are ' + k.map(o => o.name).join(', ') + '!' : 'no kids yet.'} ${c.genes && c.genes.speed > 1.15 ? 'i am super fast, it runs in the family.' : ''}` }; } },
+    { id: 'bored', re: /\b(bored|boring|fun|play|game)\b/, f: c => ({ t: (c.fun ?? 50) < 30 ? 'i am SO bored. going to play with something at home' : 'i am having fun! my favorite toy is at home', act: (c.fun ?? 50) < 50 ? 'go_home' : 'none' }) },
     { id: 'who', re: /\b(who are you|your name|what are you)\b/, f: c => ({ t: `i am ${c.name}, a ${G.PERS[c.pers].label.toLowerCase()} swarmling! i am ${colorName(c.hue)} and i like ${c.likes}` }) }
   ];
 

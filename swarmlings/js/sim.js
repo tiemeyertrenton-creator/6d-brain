@@ -31,6 +31,7 @@
     G.rebuildGrid();
     for (const x of S.cr) { x.g = 1; x.age = 80; }
     G.eco.init(S);
+    G.dir.init(S);
     G.seedNet();
     G.log('Four swarmlings woke up in a brand new world.', 'start');
     return S;
@@ -40,6 +41,8 @@
   G.newCreature = function (pers, x, y, parent) {
     const S = G.S, used = G.usedNames();
     let name = G.pick(G.NAMES.filter(n => !used.has(n)));
+    // when the name list runs out, invent new swarm names from syllables
+    for (let k = 0; !name && k < 50; k++) { const n = G.pick(['Bo', 'Zi', 'Mu', 'Ka', 'Lo', 'Fi', 'Ne', 'Ta', 'Ru', 'Pi', 'Sa', 'Wo', 'Yu', 'Gli', 'Pra', 'Tro']) + G.pick(['b', 'm', 'z', 'k', 'l', 'p', 'x', 'nn', 'rr', 'sh', '']) + G.pick(['o', 'i', 'a', 'u', 'y', 'ix', 'el', 'oo', 'an']); if (!used.has(n)) name = n; }
     if (!name) name = G.pick(G.NAMES) + ' ' + S.nextC;
     const P = G.PERS[pers];
     const c = {
@@ -51,6 +54,8 @@
     };
     if (G.chance(0.12)) c.job = 'cleaner';
     S.cr.push(c);
+    G.ensureCreature(c);
+    if (parent) { parent.kids = parent.kids || []; parent.kids.push(c.id); }
     return c;
   };
   G.byId = id => G.S.cr.find(c => c.id === id);
@@ -100,7 +105,7 @@
   function moveAlong(c, dt) {
     if (!c.path.length) { c.moving = false; return true; }
     const wp = c.path[0], dx = wp.x - c.x, dy = wp.y - c.y, d = Math.hypot(dx, dy);
-    const sp = (c.task && c.task.run ? 2.6 : 1.4) * (c.h > 85 ? 0.6 : 1) * (G.S.party ? 1.3 : 1) * (0.7 + 0.3 * c.g);
+    const sp = (c.task && c.task.run ? 2.6 : 1.4) * ((c.genes && c.genes.speed) || 1) * (c.sick ? 0.6 : 1) * (c.h > 85 ? 0.6 : 1) * (G.S.party ? 1.3 : 1) * (0.7 + 0.3 * c.g);
     c.moving = true;
     if (d < 0.04 || d < sp * dt) { c.x = wp.x; c.y = wp.y; c.path.shift(); return !c.path.length; }
     c.x += dx / d * sp * dt; c.y += dy / d * sp * dt;
@@ -117,21 +122,34 @@
   G.setTask = (...a) => setTask(...a);
   const nearest = (c, list) => { let b = null, bd = 1e9; for (const o of list) { const d = Math.hypot(o.x + 0.5 - c.x, o.y + 0.5 - c.y); if (d < bd) { bd = d; b = o; } } return b; };
 
+  // Utility AI: every option gets a score from the swarmling's needs, personality, genes and trained habits.
+  const curve = (v, lo, hi) => G.clamp((v - lo) / (hi - lo), 0, 1);
   function decide(c) {
-    const S = G.S, night = G.isNight(), home = G.houseOf(c);
-    if (c.forced) { const f = c.forced; c.forced = null; if (doForced(c, f)) return; }
-    if (c.h > 55 || (c.h > 35 && S.food.length && G.chance(0.5))) { if (G.eco.eat(c) || eatTask(c)) return; }
-    if (night || c.e < 15) { sleepTask(c); return; }
-    if (S.party > 0) { const P = G.PLAZA; setTask(c, 'dance', P.x + G.rnd(0.3, 3.7), P.y + G.rnd(0.3, 3.7), G.rnd(5, 9)); return; }
-    if (S.wx.k === 'rain' && home && G.chance(0.6)) { G.chance(0.5) ? pcTask(c, home) : homeIdle(c, home); return; }
-    if (c.soc > 70 && G.chance(0.6)) { if (socialTask(c)) return; }
-    const r = Math.random(), urgent = G.eco.urgent(c);
-    if (r < (urgent ? 0.8 : 0.42)) { if (workTask(c)) return; }
-    else if (r < 0.62 && home) { pcTask(c, home); return; }
-    else if (r < 0.74) { if (socialTask(c)) return; }
-    else if (r < 0.82 && home) { if (shopTask(c, home)) return; homeIdle(c, home); return; }
-    else if (r < 0.88 && S.map.objs.some(o => o.type === 'shrine') && (c.pers === 'mystic' || G.chance(0.3))) { const s = G.objsOf('shrine')[0]; setTask(c, 'pray', s.x + 0.5, s.y + 1.3, 6); return; }
-    const p = G.randomOpenCell(c, 5);
+    const S = G.S, night = G.isNight(), home = G.houseOf(c), P = G.PLAZA, g = c.genes || {};
+    if (c.forced) { const f = c.forced; c.forced = null; if (doForced(c, f)) { c.why = 'the Hand asked'; return; } }
+    if (c.lost) { c.why = 'lost and scared'; const p = G.randomOpenCell(c, 1); setTask(c, 'wander', p.x + 0.5, p.y + 0.5, 3); if (G.chance(0.3)) G.bubble(c, G.pick(['help!', 'Hand? where are you?', 'i want to go home']), 2.5); return; }
+    if (c.panic > S.t) { c.why = 'scared of the fire'; setTask(c, 'wander', P.x + G.rnd(0.3, 3.7), P.y + G.rnd(0.3, 3.7), 3, { run: 1 }); return; }
+    if (c.sick > 0.15 && home && home.built >= 1) { c.why = 'sick, needs rest'; sleepTask(c); c.task.t = 20; return; }
+    if (S.party > 0 && !night && c.h < 80) { c.why = 'party!'; setTask(c, 'dance', P.x + G.rnd(0.3, 3.7), P.y + G.rnd(0.3, 3.7), G.rnd(5, 9)); return; }
+    if ((night && c.h < 75) || c.e < 10) { c.why = night ? 'bedtime' : 'exhausted'; sleepTask(c); return; }
+    const opts = [], H = h => G.habitBoost(c, h), rain = S.wx.k === 'rain' && !!home;
+    const add = (k, s, fn, why) => opts.push({ k, s: s + Math.random() * 0.18, fn, why });
+    add('eat', curve(c.h, 30, 85) * 1.7 * H('eat') + (S.food.length && c.h > 30 ? 0.25 : 0), () => G.eco.eat(c) || eatTask(c), c.h > 70 ? 'starving' : 'hungry');
+    const urgent = G.eco.urgent(c);
+    add('work', (0.5 + (urgent ? 0.4 : 0)) * (g.work || 1) * H('work') * (rain ? 0.6 : 1), () => workTask(c), urgent ? 'work is waiting' : 'time to work');
+    add('social', curve(c.soc, 35, 90) * 1.2 * (g.social || 1) * H('social'), () => socialTask(c), 'lonely');
+    if (home && home.built >= 1) {
+      add('fun', curve(100 - c.fun, 25, 85) * 1.3 * H('fun') * (rain ? 1.5 : 1), () => homeIdle(c, home, 'fun'), 'bored');
+      add('rest', curve(100 - c.e, 45, 90) * 1.2 * H('sleep'), () => homeIdle(c, home, 'energy'), 'tired');
+      add('pc', (0.28 + curve(100 - c.fun, 20, 90) * 0.3 + curve(c.soc, 30, 90) * 0.2) * H('pc') * (rain ? 1.4 : 1), () => { pcTask(c, home); return true; }, 'wants to go online');
+      if (c.glim > 20) add('shop', 0.22 * H('shop') + curve(c.glim, 20, 120) * 0.3, () => shopTask(c, home), 'has glimmers to spend');
+    }
+    add('explore', 0.14 * (g.curious || 1) * H('explore'), () => { const p = G.randomOpenCell(c, 6); setTask(c, 'wander', p.x + G.rnd(0.2, 0.8), p.y + G.rnd(0.2, 0.8), G.rnd(1, 4)); return true; }, 'curious');
+    const shrine = G.objsOf('shrine')[0];
+    if (shrine) add('pray', (c.pers === 'mystic' ? 0.5 : 0.12) * H('pray'), () => { setTask(c, 'pray', shrine.x + 0.5, shrine.y + 1.3, 6); return true; }, 'drawn to the stone');
+    opts.sort((a, b) => b.s - a.s);
+    for (const o of opts) if (o.fn()) { c.why = o.why; c.choice = o.k; return; }
+    c.why = 'nothing to do'; const p = G.randomOpenCell(c, 5);
     setTask(c, 'wander', p.x + G.rnd(0.2, 0.8), p.y + G.rnd(0.2, 0.8), G.rnd(1, 4));
   }
 
@@ -179,11 +197,15 @@
     const s = G.useSpot(h, pc);
     setTask(c, 'pc', s.x, s.y, G.rnd(10, 18), { house: h.id, page: G.pick(['buzz', 'own', 'friend', 'game', 'forum', 'news']) });
   }
-  function homeIdle(c, h) {
-    if (h.built < 1) { const p = G.randomOpenCell(c, 3); setTask(c, 'wander', p.x + 0.5, p.y + 0.5, 2); return; }
-    const it = G.pick(h.items.filter(i => !i.wall && !i.flat)) || null;
+  function homeIdle(c, h, need) {
+    if (!h || h.built < 1) { const p = G.randomOpenCell(c, 3); setTask(c, 'wander', p.x + 0.5, p.y + 0.5, 2); return true; }
+    // every item "advertises" how good it is for this need; pick one of the best (smart objects)
+    const items = h.items.filter(i => !i.wall && !i.flat);
+    const scored = items.map(i => ({ i, s: (need ? G.adOf(i.t, need) : 1) + Math.random() * 1.5 })).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+    const it = (scored[0] && scored[0].i) || G.pick(items) || null;
     const s = it ? G.useSpot(h, it) : { x: h.x + h.w / 2, y: h.y + h.d / 2 };
     setTask(c, 'chill', s.x, s.y, G.rnd(5, 10), { item: it ? it.t : null, house: h.id });
+    return true;
   }
   function socialTask(c) {
     const others = G.alive().filter(o => o !== c && !(o.task && o.task.k === 'sleep'));
@@ -303,6 +325,7 @@
   // runs when the "do" timer ends
   function finish(c) {
     const S = G.S, T = c.task;
+    c.lastAct = { k: T.k, t: S.t };
     if (G.eco.finish(c, T)) { c.task = null; return; }
     switch (T.k) {
       case 'sleep': break;
@@ -369,12 +392,12 @@
         if (G.chance(0.55)) G.post(c);
         if (T.page === 'friend') { const f = G.bestFriend(c); if (f) { S.net.visits[f.id] = (S.net.visits[f.id] || 0) + 1; } }
         if (T.page === 'forum' && S.net.forum.length && G.chance(0.5)) { const th = G.pick(S.net.forum); th.replies.push({ by: c.id, name: c.name, text: forumReply(c, th), t: S.t }); }
-        c.soc = Math.max(0, c.soc - 20); c.j = G.clamp(c.j + 6, 0, 100);
+        c.soc = Math.max(0, c.soc - 20); c.fun = Math.min(100, c.fun + 18); c.j = G.clamp(c.j + 6, 0, 100);
         break;
       }
-      case 'chat': c.soc = 0; c.j = G.clamp(c.j + 8, 0, 100); break;
-      case 'dance': c.j = G.clamp(c.j + 10, 0, 100); break;
-      case 'chill': c.j = G.clamp(c.j + 6, 0, 100); c.e = Math.min(100, c.e + 8); break;
+      case 'chat': c.soc = 0; c.fun = Math.min(100, c.fun + 8); c.j = G.clamp(c.j + 8, 0, 100); break;
+      case 'dance': c.j = G.clamp(c.j + 10, 0, 100); c.fun = Math.min(100, c.fun + 20); break;
+      case 'chill': { const t = T.item; c.fun = Math.min(100, c.fun + 10 + G.adOf(t, 'fun') * 7); c.e = Math.min(100, c.e + 4 + G.adOf(t, 'energy') * 5); c.soc = Math.max(0, c.soc - G.adOf(t, 'social') * 5); c.j = G.clamp(c.j + 5, 0, 100); if (t && G.adOf(t, 'fun') >= 4 && G.chance(0.3)) G.bubble(c, G.pick(['so fun!', 'one more round', 'i love my ' + G.ITEMS[t].name.toLowerCase()]), 1.8); break; }
       case 'pray': c.j = G.clamp(c.j + 8, 0, 100); S.bonus += 0.5; break;
     }
     c.task = null;
@@ -469,6 +492,7 @@
       S.wx = { k, until: S.t + G.rnd(0.4, 1.1) * G.DAY };
     }
     G.eco.update(dt);
+    G.dir.update(dt);
     // bushes regrow
     for (const b of S.map.objs) if (b.type === 'bush' && b.berries < 5) { b.regrow = (b.regrow || 0) + dt * (S.wx.k === 'rain' ? 2.5 : 1); if (b.regrow > 18) { b.regrow = 0; b.berries++; } }
     const births = [];
@@ -476,13 +500,15 @@
       if (c.dying) { c.alpha -= dt * 0.35; continue; }
       c.age += dt; c.g = Math.min(1, c.g + dt / 90);
       const T = c.task, sleeping = T && T.k === 'sleep' && T.ph === 'do';
-      c.h = Math.min(100, c.h + dt * (sleeping ? 0.22 : 0.6));
+      const gn = c.genes || {};
+      c.h = Math.min(100, c.h + dt * (sleeping ? 0.22 : 0.6) * (gn.metab || 1) * (c.sick ? 1.4 : 1));
+      c.fun = Math.max(0, (c.fun ?? 70) - dt * (sleeping ? 0.05 : 0.32));
       c.e = G.clamp(c.e + dt * (sleeping ? 2.4 : -0.38), 0, 100);
       c.soc = Math.min(100, c.soc + dt * 0.3);
       let mess = 0; for (const m of S.mess) if (Math.abs(m.x - c.x) + Math.abs(m.y - c.y) < 2) mess++;
       const home = G.houseOf(c), inside = G.hid[G.idx(Math.floor(c.x), Math.floor(c.y))] === c.home && c.home;
-      c.j = G.clamp(c.j - dt * (0.1 + (c.h > 70 ? 0.6 : 0) + (c.soc > 85 ? 0.3 : 0) + Math.min(mess, 3) * 0.1 + (!home && night ? 0.25 : 0) + (S.wx.k === 'rain' && !inside ? 0.2 : 0)) + (inside ? dt * 0.12 : 0), 0, 100);
-      c.mood = c.h > 75 ? 'hungry' : c.e < 20 ? 'tired' : c.j < 30 ? 'sad' : c.j > 75 ? 'happy' : 'okay';
+      c.j = G.clamp(c.j - dt * (0.1 + (c.h > 70 ? 0.6 : 0) + (c.soc > 85 ? 0.3 : 0) + Math.min(mess, 3) * 0.1 + (!home && night ? 0.25 : 0) + (S.wx.k === 'rain' && !inside ? 0.2 : 0) + (c.fun < 20 ? 0.2 : 0) + (c.sick ? 0.25 : 0) + (c.lost ? 0.4 : 0)) + (inside ? dt * 0.12 : 0), 0, 100);
+      c.mood = c.sick ? 'sick' : c.lost ? 'scared' : c.h > 75 ? 'hungry' : c.e < 20 ? 'tired' : c.j < 30 ? 'sad' : c.j > 75 ? 'happy' : 'okay';
       if (c.h >= 100) { c.starve += dt; if (c.starve > 35) { fade(c, 'hunger'); continue; } } else c.starve = 0;
       // wake up in the morning
       if (sleeping && !night && c.e > 70) c.task = null;
@@ -503,7 +529,7 @@
       c.sayT -= dt;
       if (c.sayT <= 0 && !(t && t.k === 'sleep') && G.chance(dt * 0.025 * Math.min(1, 8 / S.cr.length))) G.bubble(c, G.speak(c));
       // mess (only outdoors)
-      if (!night && !inside && G.chance(dt * 0.0035) && S.mess.length < 40) S.mess.push({ x: c.x + G.rnd(-0.2, 0.2), y: c.y + 0.1 });
+      if (!night && !inside && G.chance(dt * 0.0035 * G.clamp(1 + ((c.habits && c.habits.mess) || 0) * 0.18, 0.1, 2)) && S.mess.length < 40) { S.mess.push({ x: c.x + G.rnd(-0.2, 0.2), y: c.y + 0.1 }); c.lastMess = S.t; }
       maybeBirth(c, dt);
     }
     const before = S.cr.length; S.cr = S.cr.filter(c => c.alpha > 0); S.faded += before - S.cr.length;

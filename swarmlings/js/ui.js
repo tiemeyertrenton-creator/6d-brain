@@ -41,6 +41,7 @@
 
   // ---------- inspector card ----------
   const bar = (label, v, col) => `<div class="bar"><small>${label}</small><div class="meter"><i style="width:${Math.round(v)}%;background:${col}"></i></div></div>`;
+  function habitLine(c) { const h = Object.entries(c.habits || {}).filter(([, v]) => v).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3); return h.length ? ' · trained: ' + h.map(([k, v]) => (v > 0 ? 'loves ' : 'avoids ') + G.HABIT_LABEL[k]).join(', ') : ''; }
   ui.selectCreature = function (c, follow) {
     G.sel = { c: c.id }; if (follow) ui.follow = c.id;
     ui.renderCard();
@@ -57,10 +58,11 @@
       const c = G.byId(G.sel.c); if (!c || c.dying) { G.sel = null; card.classList.add('hidden'); return; }
       const h = G.houseOf(c), f = G.bestFriend(c);
       card.innerHTML = `<h3><span class="dot" style="background:${G.hsl(c.hue, 65, 60)}"></span>${E(c.name)}<small style="font-weight:400;color:var(--mute);font-size:14px">${G.PERS[c.pers].label} · ${G.JOBS[c.job].label}</small><button class="x" data-a="close" aria-label="Close">×</button></h3>
+        <div class="acts"><button class="pri" data-a="talk">Talk</button><button data-a="pet" title="Reward what they are doing">Pet</button><button data-a="scold" title="Discourage what they are doing">Scold</button><button data-a="feed">Feed</button>${h ? '<button data-a="home">Home</button>' : ''}<button data-a="site">Website</button><button data-a="follow" class="${ui.follow === c.id ? 'on' : ''}">Follow</button></div>
+        <div class="bars">${bar('Fed', 100 - c.h, c.h > 70 ? '#ff5c5c' : '#7ed957')}${bar('Joy', c.j, '#ff6fae')}${bar('Energy', c.e, '#ffd166')}${bar('Social', 100 - c.soc, '#00bbf9')}${bar('Fun', c.fun ?? 50, '#c77dff')}</div>
         <div class="sub">${E(G.activity(c))} · feeling ${E(c.mood)} · ${c.glim} glimmers${h ? ' · lives at ' + E(h.name) : ' · no home yet'}${f ? ' · best friend ' + E(f.name) : ''}</div>
         <div class="sub">Carrying: ${E(G.eco.invText(c.inv))} · favorite food: ${E(G.GOODS[G.eco.fav(c)].name.toLowerCase())}</div>
-        <div class="bars">${bar('Fed', 100 - c.h, c.h > 70 ? '#ff5c5c' : '#7ed957')}${bar('Joy', c.j, '#ff6fae')}${bar('Energy', c.e, '#ffd166')}${bar('Social', 100 - c.soc, '#00bbf9')}</div>
-        <div class="acts"><button class="pri" data-a="talk">Talk</button><button data-a="pet">Pet</button><button data-a="feed">Feed</button>${h ? '<button data-a="home">Home</button>' : ''}<button data-a="site">Website</button><button data-a="follow" class="${ui.follow === c.id ? 'on' : ''}">Follow</button></div>`;
+        <div class="sub">💭 ${E(c.why || 'thinking')}${c.sick ? ' · <b style="color:#7ed957">has the Sniffles, tap them to heal</b>' : ''}${c.lost ? ' · <b>LOST</b>' : ''} · gen ${c.gen || 1} · ${E(G.geneText(c))}${habitLine(c)}</div>`;
     } else if (G.sel.h) {
       const h = G.houseById(G.sel.h); if (!h) { G.sel = null; card.classList.add('hidden'); return; }
       const res = h.residents.map(id => G.byId(id)).filter(Boolean);
@@ -78,7 +80,8 @@
     if (a === 'close') { G.sel = null; ui.follow = null; ui.renderCard(); return; }
     const c = G.sel.c ? G.byId(G.sel.c) : null;
     if (a === 'talk' && c) { G.chat.setTarget(c.id); ui.setTab('chat'); ui.expand(true); setTimeout(() => $('chatIn').focus(), 100); }
-    if (a === 'pet' && c) pet(c);
+    if (a === 'pet' && c) { pet(c); const h = G.train(c, true); ui.toast(h ? c.name + ' will do more ' + G.HABIT_LABEL[h] + '.' : c.name + ' feels loved.'); }
+    if (a === 'scold' && c) { const h = G.train(c, false); c.j = Math.max(0, c.j - 8); G.bubble(c, G.pick(['sorry...', 'okay okay', 'hmph']), 1.6); ui.toast(h ? c.name + ' will do less ' + G.HABIT_LABEL[h] + '.' : c.name + ' looks confused. Scold them while they are doing something.'); }
     if (a === 'feed' && c) { G.dropFood(4, { x: c.x, y: c.y + 0.6 }); ui.toast('Berries for ' + c.name + '!'); }
     if (a === 'home' && c) { const h = G.houseOf(c); if (h) ui.selectHouse(h, true); return; }
     if (a === 'site' && c) { ui.setTab('net'); G.net.go('swarm://' + c.name.toLowerCase()); ui.expand(true); }
@@ -134,7 +137,10 @@
       ui.setMode('feed');
       return;
     }
+    if (hit.c && hit.c.sick) { G.dir.rescue('sick', hit.c); ui.selectCreature(hit.c); return; }
+    if (hit.c && hit.c.lost) { G.dir.rescue('lost', hit.c); return; }
     if (hit.c) { ui.selectCreature(hit.c); pet(hit.c); return; }
+    if (hit.h && hit.h.fire) { G.dir.rescue('fire', hit.h); return; }
     if (hit.h) { ui.selectHouse(hit.h); return; }
     if (hit.mess) { S.mess.splice(S.mess.indexOf(hit.mess), 1); G.fx.burst(hit.mess.x, hit.mess.y, '#ffffff', 4); return; }
     const g = hit.ground;
@@ -206,7 +212,7 @@
     const homeless = list.filter(c => !c.home).length;
     $('swarmHead').textContent = `${list.length} swarmlings · ${S.houses.filter(h => h.built >= 1).length} homes · ${homeless} without a home · ${S.born} born · ${S.faded} faded · you have ${S.glimmers} glimmers`;
     const mini = (v, c) => `<div class="meter"><i style="width:${Math.round(v)}%;background:${c}"></i></div>`;
-    $('swarmList').innerHTML = list.map(c => `<div class="sw" data-id="${c.id}"><span class="dot" style="background:${G.hsl(c.hue, 65, 60)};width:22px;height:22px"></span><div><b>${E(c.name)}</b><small>${G.PERS[c.pers].label} · ${G.JOBS[c.job].label} · ${E(G.activity(c))}</small></div><div class="mini">${mini(100 - c.h, c.h > 70 ? '#ff5c5c' : '#7ed957')}${mini(c.j, '#ff6fae')}${mini(c.e, '#ffd166')}</div></div>`).join('');
+    $('swarmList').innerHTML = list.map(c => `<div class="sw" data-id="${c.id}"><span class="dot" style="background:${G.hsl(c.hue, 65, 60)};width:22px;height:22px"></span><div><b>${E(c.name)}</b><small>${G.PERS[c.pers].label} · ${G.JOBS[c.job].label} · gen ${c.gen || 1} · ${E(G.activity(c))}${c.why ? ' (' + E(c.why) + ')' : ''}${c.sick ? ' · SICK' : ''}</small></div><div class="mini">${mini(100 - c.h, c.h > 70 ? '#ff5c5c' : '#7ed957')}${mini(c.j, '#ff6fae')}${mini(c.e, '#ffd166')}</div></div>`).join('');
   };
   ui.renderLog = function () {
     const S = G.S;
@@ -216,6 +222,22 @@
   ui.logChanged = () => { if (ui.tab === 'log') ui.renderLog(); };
   ui.netChanged = () => { if (ui.tab === 'net' && /buzz|home|search/.test(G.net.url)) G.net.refreshIfOpen(); };
 
+  ui.crisisBanner = function () {
+    const el = $('crisis'), S = G.S;
+    if (!S.crises || !S.crises.length) { el.classList.add('hidden'); return; }
+    const icon = { fire: '🔥', sick: '🤒', plague: '🪲', lost: '😢' };
+    el.innerHTML = S.crises.map((c, i) => `<div>${icon[c.type] || '!'} ${E(c.text)}<button data-cr="${i}">Show me</button></div>`).join('');
+    el.classList.remove('hidden');
+  };
+  function showCrisis(i) {
+    const cr = G.S.crises[i]; if (!cr) return;
+    let p = null;
+    if (cr.type === 'fire') { const h = G.houseById(cr.house); if (h) p = { x: h.x + h.w / 2, y: h.y + h.d / 2 }; }
+    if (cr.type === 'lost') { const c = G.byId(cr.who); if (c) p = c; }
+    if (cr.type === 'sick') { const c = G.alive().find(c => c.sick); if (c) p = c; }
+    if (cr.type === 'plague') { const q = G.S.eco.plots.find(q => q.pest); if (q) p = { x: q.x + 0.5, y: q.y + 0.5 }; }
+    if (p) { ui.follow = null; G.centerOn(p.x, p.y); G.cam.z = Math.max(G.cam.z, 1.6); G.clampCam(); }
+  }
   ui.stats = function () {
     const S = G.S, a = G.alive(), k = a.length || 1;
     $('sPop').textContent = a.length;
@@ -229,6 +251,9 @@
   ui.bind = function (cv) {
     bindInput(cv);
     $('card').addEventListener('click', cardClick);
+    $('crisis').addEventListener('click', e => { const b = e.target.closest('[data-cr]'); if (b) showCrisis(+b.dataset.cr); });
+    const tel = $('teller'); tel.innerHTML = Object.entries(G.TELLERS).map(([k, t]) => `<option value="${k}">${E(t.name)}: ${E(t.desc)}</option>`).join(''); tel.value = G.S.dir.teller; tel.onchange = () => { G.S.dir.teller = tel.value; ui.toast(G.TELLERS[tel.value].name + ' is now telling your story.'); };
+    ui.crisisBanner();
     $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) ui.setTab(b.dataset.t); });
     bindPanel();
     $('tFeed').onclick = () => ui.setMode('feed');

@@ -203,14 +203,15 @@
   // ---------- creatures ----------
   function drawCreature(c, z) {
     const S = G.S, T = c.task, sleeping = T && T.k === 'sleep' && T.ph === 'do', dancing = T && T.k === 'dance' && T.ph === 'do';
-    const s = 10 * c.g;
+    const s = 10 * c.g * ((c.genes && c.genes.size) || 1);
     const bob = c.moving ? Math.abs(Math.sin(time * 10 + c.id)) * 3 : dancing ? Math.abs(Math.sin(time * 8 + c.id)) * 7 : Math.sin(time * 2 + c.id) * 0.8;
     const [sx, sy0] = P(c.x, c.y, z), sy = sy0;
     cx.globalAlpha = Math.max(0, c.alpha);
     cx.beginPath(); cx.ellipse(sx, sy, s * 0.85, s * 0.35, 0, 0, 7); cx.fillStyle = '#00000038'; cx.fill();
     if (G.sel && G.sel.c === c.id) { cx.beginPath(); cx.ellipse(sx, sy, s * 1.5, s * 0.65, 0, 0, 7); cx.strokeStyle = '#ffd166'; cx.lineWidth = 2.5; cx.stroke(); }
-    const by = sy - s * 0.95 - bob;
+    const by = by0(sy, s, bob);
     const hungry = c.h > 85, sat = c.grey ? 6 : hungry ? 28 : 68, lig = c.grey ? 62 : hungry ? 55 : 58;
+    if ((c.treat || 0) >= 8) { cx.beginPath(); cx.ellipse(sx, by0(sy, s, bob) - s * 1.9, s * 0.55, s * 0.18, 0, 0, 7); cx.strokeStyle = '#ffe066'; cx.lineWidth = 2; cx.stroke(); }
     const fs = c.moving ? Math.sin(time * 16 + c.id) * 3 : 0;
     cx.fillStyle = G.hsl(c.hue, sat, lig - 22);
     cx.beginPath(); cx.ellipse(sx - s * 0.42 + fs, sy - 2, s * 0.3, s * 0.17, 0, 0, 7); cx.ellipse(sx + s * 0.42 - fs, sy - 2, s * 0.3, s * 0.17, 0, 0, 7); cx.fill();
@@ -219,6 +220,8 @@
     const gr = cx.createRadialGradient(-s * 0.3, -s * 0.4, s * 0.1, 0, 0, s * 1.1);
     gr.addColorStop(0, G.hsl(c.hue, sat, lig + 18)); gr.addColorStop(1, G.hsl(c.hue, sat, lig - 8));
     cx.fillStyle = gr; cx.beginPath(); cx.ellipse(0, 0, s, s * 0.92, 0, 0, 7); cx.fill();
+    if (c.sick) { cx.fillStyle = `rgba(120,200,60,${0.25 + c.sick * 0.45})`; cx.beginPath(); cx.ellipse(0, 0, s, s * 0.92, 0, 0, 7); cx.fill(); }
+    if ((c.treat || 0) <= -6) { cx.strokeStyle = '#3a0d0d'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(-s * 0.5, -s * 0.62); cx.lineTo(-s * 0.1, -s * 0.48); cx.moveTo(s * 0.5, -s * 0.62); cx.lineTo(s * 0.1, -s * 0.48); cx.stroke(); }
     // sprout
     cx.strokeStyle = '#3e8f2a'; cx.lineWidth = Math.max(1.5, s * 0.12); cx.beginPath(); cx.moveTo(0, -s * 0.88); cx.quadraticCurveTo(s * 0.2, -s * 1.3, s * 0.1 * c.dir, -s * 1.45); cx.stroke();
     cx.fillStyle = c.j < 30 ? '#a8a04a' : '#7ed957'; cx.beginPath(); cx.ellipse(s * 0.35 * c.dir, -s * 1.45, s * 0.32, s * 0.15, c.dir * -0.5 + Math.sin(time * 3 + c.id) * 0.15, 0, 7); cx.fill();
@@ -261,6 +264,7 @@
     if (sleeping && Math.floor(time * 1.5 + c.id) % 3 === 0) { cx.fillStyle = '#fff'; cx.font = 'bold 11px Fredoka'; cx.fillText('z', sx + s, by - s - ((time * 10 + c.id * 7) % 10)); }
     cx.globalAlpha = 1;
   }
+  function by0(sy, s, bob) { return sy - s * 0.95 - bob; }
   function acc(c, s) {
     switch (c.pers) {
       case 'gamer': cx.strokeStyle = '#222'; cx.lineWidth = 2; cx.beginPath(); cx.arc(0, -s * 0.2, s * 0.98, Math.PI * 1.05, Math.PI * 1.95); cx.stroke(); cx.fillStyle = '#00f0ff'; cx.fillRect(-s * 1.05, -s * 0.35, 4, 7); cx.fillRect(s * 1.05 - 4, -s * 0.35, 4, 7); break;
@@ -561,10 +565,23 @@
       poly([P(x0 + h.door + 0.25, y0 + d + 0.12, 0.01), P(x0 + h.door + 0.75, y0 + d + 0.12, 0.01), P(x0 + h.door + 0.75, y0 + d + 0.4, 0.01), P(x0 + h.door + 0.25, y0 + d + 0.4, 0.01)], '#8d6e63');
     }
     drawGarden(h, open);
+    if (h.fire) drawFire(h);
     // chimney smoke
     if (h.garden.includes('chimney') && G.fx.parts.length < 300 && G.chance(0.04)) G.fx.parts.push({ x: x0 + w - 0.4, y: y0 + 0.4, z: WH + 1.3, vx: 0.05, vy: -0.05, vz: 0.4, l: 1, color: '#ddd', kind: 'smoke' });
   }
 
+  function drawFire(h) {
+    const top = WH + 0.4, k = h.fire;
+    for (let i = 0; i < 3 + Math.round(k * 6); i++) {
+      const fx = h.x + 0.3 + hash(i * 7 + h.id) * (h.w - 0.4), fy = h.y + 0.3 + hash(i * 13 + h.id) * (h.d - 0.4);
+      const [sx, sy] = P(fx, fy, top); const hgt = (14 + k * 26) * (0.7 + 0.3 * Math.sin(time * 9 + i * 2));
+      cx.fillStyle = '#ff6b00'; cx.beginPath(); cx.moveTo(sx - 7, sy); cx.quadraticCurveTo(sx - 9, sy - hgt * 0.6, sx, sy - hgt); cx.quadraticCurveTo(sx + 9, sy - hgt * 0.6, sx + 7, sy); cx.fill();
+      cx.fillStyle = '#ffd166'; cx.beginPath(); cx.moveTo(sx - 3.5, sy); cx.quadraticCurveTo(sx - 4, sy - hgt * 0.4, sx, sy - hgt * 0.6); cx.quadraticCurveTo(sx + 4, sy - hgt * 0.4, sx + 3.5, sy); cx.fill();
+    }
+    light(h.x + h.w / 2, h.y + h.d / 2, top, 90 + k * 60, '255,120,30', 1);
+    const [lx, ly] = P(h.x + h.w / 2, h.y + h.d / 2, top + 2.2);
+    cx.fillStyle = '#d00000'; cx.font = '700 13px Fredoka'; cx.textAlign = 'center'; cx.fillText('FIRE! tap to help', lx, ly);
+  }
   function drawRoof(h) {
     const x0 = h.x - 0.15, y0 = h.y - 0.15, w = h.w + 0.3, d = h.d + 0.3, z = WH, rc = h.roofColor;
     const cxw = h.x + h.w / 2, cyw = h.y + h.d / 2;
@@ -700,10 +717,10 @@
     const fog = S.wx.k === 'fog';
     if (n > 0) { cx.fillStyle = `rgba(8,10,40,${0.55 * n})`; cx.fillRect(0, 0, W, H); }
     if (S.wx.k === 'rain') { cx.fillStyle = 'rgba(30,40,70,0.18)'; cx.fillRect(0, 0, W, H); }
-    if (n > 0.05 || S.wx.k === 'rain') {
+    if (n > 0.05 || S.wx.k === 'rain' || S.houses.some(h => h.fire)) {
       cx.setTransform(DPR * z, 0, 0, DPR * z, DPR * (W / 2 - G.cam.x * z), DPR * (H / 2 - G.cam.y * z));
       cx.globalCompositeOperation = 'lighter';
-      const k = Math.max(n, S.wx.k === 'rain' ? 0.4 : 0);
+      const k = Math.max(n, S.wx.k === 'rain' ? 0.4 : 0, S.houses.some(h => h.fire) ? 0.6 : 0);
       if (lights.length > 90) lights = lights.filter(L => L.p[0] > view.l - 60 && L.p[0] < view.r + 60 && L.p[1] > view.t - 60 && L.p[1] < view.b + 60).slice(0, 90);
       for (const L of lights) { const g = cx.createRadialGradient(L.p[0], L.p[1], 0, L.p[0], L.p[1], L.r); g.addColorStop(0, `rgba(${L.color},${0.3 * L.a * k})`); g.addColorStop(1, `rgba(${L.color},0)`); cx.fillStyle = g; cx.fillRect(L.p[0] - L.r, L.p[1] - L.r, L.r * 2, L.r * 2); }
       for (const c of S.cr) if (!c.dying && !(c.task && c.task.k === 'sleep' && c.task.ph === 'do')) { const [sx, sy] = P(c.x, c.y, 0.55 * c.g); const g = cx.createRadialGradient(sx, sy, 0, sx, sy, 14); g.addColorStop(0, `rgba(255,111,174,${0.4 * n})`); g.addColorStop(1, 'rgba(255,111,174,0)'); cx.fillStyle = g; cx.fillRect(sx - 14, sy - 14, 28, 28); }
@@ -716,13 +733,15 @@
     // screen space: name tags and speech bubbles
     cx.textAlign = 'center'; cx.textBaseline = 'middle';
     const bubbles = [];
+    // only label the swarmlings closest to the middle of the screen, so a crowd stays readable
+    const nearMid = new Set(S.cr.filter(c => !c.dying).map(c => { const [x, y] = G.worldToScreen(c.x, c.y, 0); return { c, d: Math.hypot(x - W / 2, y - H / 2) }; }).sort((a, b) => a.d - b.d).slice(0, 10).map(o => o.c.id));
     for (const c of S.cr) {
       if (c.dying) continue;
       const [sx, sy] = G.worldToScreen(c.x, c.y, 0);
       if (sx < -60 || sx > W + 60 || sy < -60 || sy > H + 60) continue;
       const top = sy - (24 * c.g + 10) * z;
       const isSel = G.sel && G.sel.c === c.id;
-      if (isSel || z > 1.7 || (G.chatTarget === c.id)) { cx.font = '600 12px Fredoka'; const tw = cx.measureText(c.name).width + 10; cx.fillStyle = isSel ? '#ffd166' : '#000a'; rr(sx - tw / 2, top - 8, tw, 16, 8); cx.fill(); cx.fillStyle = isSel ? '#2a1d00' : '#fff'; cx.fillText(c.name, sx, top); }
+      if (isSel || (z > 1.7 && nearMid.has(c.id)) || (G.chatTarget === c.id)) { cx.font = '600 12px Fredoka'; const tw = cx.measureText(c.name).width + 10; cx.fillStyle = isSel ? '#ffd166' : '#000a'; rr(sx - tw / 2, top - 8, tw, 16, 8); cx.fill(); cx.fillStyle = isSel ? '#2a1d00' : '#fff'; cx.fillText(c.name, sx, top); }
       if (c.sayT > 0 && c.say) bubbles.push({ c, sx, top, pri: (isSel || G.chatTarget === c.id ? 100 : 0) + c.sayT });
     }
     // only the freshest few speech bubbles, so a big swarm stays readable
@@ -737,6 +756,19 @@
       cx.fillStyle = '#fffffff2'; rr(bx - tw / 2, by - 11, tw, 22, 10); cx.fill(); cx.beginPath(); cx.moveTo(sx - 4, by + 10); cx.lineTo(sx, by + 16); cx.lineTo(sx + 4, by + 10); cx.fill();
       cx.fillStyle = G.mind() >= 130 ? '#b0124f' : '#1c2b22'; cx.fillText(txt, bx, by);
     }
+    // thought bubbles: why a swarmling is doing what it does (shown for the selected one, or everyone when zoomed in)
+    const ICON = { hungry: '🍓', starving: '🍓', 'work is waiting': '🔨', 'time to work': '🔨', lonely: '💬', bored: '🎮', tired: '💤', bedtime: '💤', exhausted: '💤', 'wants to go online': '💻', 'has glimmers to spend': '🛍', curious: '🧭', 'drawn to the stone': '🔮', 'party!': '🎉', 'scared of the fire': '😱', 'lost and scared': '😢', 'sick, needs rest': '🤒', 'the Hand asked': '✋', 'nothing to do': '…' };
+    for (const c of S.cr) {
+      if (c.dying || !c.why) continue;
+      const isSel = G.sel && G.sel.c === c.id;
+      if (!isSel && !(z >= 1.6 && !(c.sayT > 0) && nearMid.has(c.id))) continue;
+      const [sx, sy] = G.worldToScreen(c.x, c.y, 0); if (sx < -40 || sx > W + 40 || sy < -40 || sy > H + 40) continue;
+      const tx = sx + 16 * z * c.g, ty = sy - (24 * c.g + 14) * z;
+      cx.fillStyle = '#ffffffe8'; cx.beginPath(); cx.arc(tx + 8, ty - 6, isSel ? 14 : 11, 0, 7); cx.fill();
+      cx.beginPath(); cx.arc(tx - 2, ty + 7, 3, 0, 7); cx.fill(); cx.beginPath(); cx.arc(tx - 6, ty + 12, 1.8, 0, 7); cx.fill();
+      cx.font = (isSel ? '15px' : '12px') + ' sans-serif'; cx.fillStyle = '#000'; cx.fillText(ICON[c.why] || '💭', tx + 8, ty - 5);
+    }
+    if (G.flash > 0) { cx.fillStyle = `rgba(255,255,255,${G.flash * 0.8})`; cx.fillRect(0, 0, W, H); G.flash = Math.max(0, G.flash - 0.05); }
     if (G.sel && G.sel.h) { const h = G.houseById(G.sel.h); if (h) { const [sx, sy] = G.worldToScreen(h.x + h.w / 2, h.y + h.d / 2, WH + (G.ui.roofs ? 1.8 : 0.6)); cx.font = '700 14px Fredoka'; const tw = cx.measureText(h.name).width + 16; cx.fillStyle = '#ffd166'; rr(sx - tw / 2, sy - 12, tw, 24, 12); cx.fill(); cx.fillStyle = '#2a1d00'; cx.fillText(h.name, sx, sy); } }
   };
   function rr(x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
