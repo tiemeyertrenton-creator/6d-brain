@@ -239,7 +239,13 @@
         setTask(c, 'harvest', b.x + 0.5, b.y + 0.5, 2.5, { src: b }); return true;
       }
       case 'builder': {
-        let site = sites[0];
+        // spread builders across sites: go to the one with the fewest helpers
+        const helpers = h => G.alive().filter(o => o.task && o.task.k === 'build' && o.task.house === h.id).length;
+        let site = sites.slice().sort((a, b) => helpers(a) - helpers(b) || b.built - a.built)[0];
+        // start another site if more swarmlings are waiting than the sites in progress can hold (up to 3 at once)
+        const waiting = G.alive().filter(o => !o.home && o.g >= 0.8 && !S.houses.some(h => h.owner === o.id && h.built < 1));
+        const room = sites.reduce((t, h) => t + G.houseCap(h) - h.residents.length, 0);
+        if (site && waiting.length > room && sites.length < 3 && S.houses.length < 70) site = null;
         if (!site && S.houses.length < 70) {
           // a rich swarmling in a crowded home orders its own dream home
           const mover = G.alive().find(o => o.home && o.glim >= 45 && o.g >= 1 && (G.houseOf(o)?.residents.length || 0) >= 3 && !S.houses.some(h => h.owner === o.id && h.built < 1));
@@ -250,7 +256,7 @@
           }
         }
         if (!site) {
-          const homeless = G.alive().filter(o => !o.home && o.g >= 0.8);
+          const homeless = waiting;
           if (homeless.length && S.houses.length < 70) {
             const who = homeless[0];
             site = G.makeHouse(who);
@@ -258,7 +264,7 @@
           }
         }
         if (!site) return false;
-        setTask(c, 'build', site.x + site.door + 0.5, site.y + site.d + 0.6, 5, { house: site.id }); return true;
+        setTask(c, 'build', site.x + site.door + 0.5, site.y + site.d + 0.6, 3.5, { house: site.id }); return true;
       }
       case 'coder': { const t = G.objsOf('tower')[0]; setTask(c, 'code', t.x + 0.5, t.y + 1.5, G.rnd(9, 14)); return true; }
       case 'artist': { const p = G.randomOpenCell(c, 6); setTask(c, 'paint', p.x + 0.5, p.y + 0.5, 8); return true; }
@@ -332,7 +338,7 @@
       case 'build': {
         const h = G.houseById(T.house);
         if (h && h.built < 1) {
-          h.built = Math.min(1, h.built + 0.14 + (S.flags.funded ? 0.1 : 0)); pay(c, 3);
+          h.built = Math.min(1, h.built + 0.3 * ((c.genes && c.genes.work) || 1) + (S.flags.funded ? 0.1 : 0)); pay(c, 3);
           if (h.built >= 1) {
             G.rebuildGrid(); G.carvePath(G.doorOut[h.id]);
             const own = G.byId(h.owner);

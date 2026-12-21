@@ -401,6 +401,7 @@
   // is there food work waiting for this swarmling?
   eco.urgent = function (c) {
     const E = G.S.eco;
+    if (c.job === 'builder') return G.S.houses.some(h => h.built < 1) || G.alive().some(o => !o.home && o.g >= 0.8);
     if (c.job === 'chef') return !!bestRecipe();
     if (c.job === 'fisher' || c.job === 'beekeeper') return foodStock() < G.alive().length * 1.5;
     if (c.job === 'farmer') return E.plots.some(p => !p.claim && ((p.crop && (p.growth >= 1 || p.pest || p.water < 0.35)) || (!p.crop && Object.keys(E.store).some(k => isSeed(k) && E.store[k] > 0))));
