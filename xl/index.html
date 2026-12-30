@@ -158,8 +158,8 @@ a{color:var(--teal)}
       <p class="note" style="margin:6px 0 0">The 176-billion size needs ~2.8 TB of GPU memory to train (a home GPU has 4–8 GB). XL is the biggest a 3050 can train: about 1/6,000th of it.</p>
     </div>
     <h2>What you’re looking at</h2>
-    <p class="note"><b>Neurons</b>: every layer’s neurons sit on their own 6D grid (512 per layer in the full XL, a 4×4×4×2×2×2 grid), stacked into a tower, one floor per layer.
-      Violet lines join 6D-grid neighbours, teal lines carry each neuron up to the next floor, and the coloured lines are the strongest learned links, coloured by the neuron they <b>start</b> from (bright at the start, fading where they end).
+    <p class="note"><b>Neurons</b>: every layer’s neurons sit on their own 6D grid (512 per layer in the full XL, a 4×4×4×2×2×2 grid), lined up side by side, one floor per layer, from floor 1 on the left to the last floor on the right.
+      Violet lines join 6D-grid neighbours, teal lines carry each neuron across to the next floor, and the coloured lines are the strongest learned links, coloured by the neuron they <b>start</b> from (bright at the start, fading where they end).
       Neurons glow amber when they fire positive and blue when negative, live, as the brain writes.</p>
     <p class="note"><b>Words</b>: every word-piece at its spot in 6D space, squeezed into 3D. The amber path is the story being written.</p>
     <p class="note">Runs entirely on your device, and nothing you type leaves your browser. It learned from TinyStories, so it writes simple stories best. It predicts the next word-piece; it doesn’t understand or chat like Claude.
@@ -266,10 +266,10 @@ function norm(c, src) {
 const R6 = [...Array(6)].map((_, i) => [...Array(6)].map((_, j) => +(i === j)));
 function turn(a, b, ang) { const c = Math.cos(ang), s = Math.sin(ang); for (const r of R6) { const x = r[a], y = r[b]; r[a] = c * x - s * y; r[b] = s * x + c * y; } }
 const SC = 1.6;
-function p3(c, k, out, oy = 0) {   // 6D -> turn -> squeeze 6->5->4->3
+function p3(c, k, out, oy = 0, ox = 0) {   // 6D -> turn -> squeeze 6->5->4->3
   const v = [0,0,0,0,0,0]; for (let i = 0; i < 6; i++) { const r = R6[i]; let a = 0; for (let j = 0; j < 6; j++) a += r[j] * c[j] * k; v[i] = Math.max(-9, Math.min(9, a)); }
   for (let d = 5; d >= 3; d--) { const f = 6 / (6 - 0.4 * v[d]); for (let i = 0; i < d; i++) v[i] *= f; }
-  return out.set(v[0] * SC, v[1] * SC + oy, v[2] * SC);
+  return out.set(v[0] * SC + ox, v[1] * SC + oy, v[2] * SC);
 }
 function gridShape(n) { const f = []; let m = n; for (let p = 2; p * p <= m; p++) while (m % p === 0) { f.push(p); m /= p; } if (m > 1) f.push(m);
   const d = [1,1,1,1,1,1]; f.sort((a, b) => b - a).forEach(p => { let k = 0; for (let i = 1; i < 6; i++) if (d[i] < d[k]) k = i; d[k] *= p; }); return d.sort((a, b) => b - a); }
@@ -322,11 +322,12 @@ const ring = sprite('◯', { font: '300 90px sans-serif', color: '#ffffff' }, 0.
 const nLabels = []; for (let i = 0; i < 40; i++) { const s = sprite(' ', MONO, 0.05); s.visible = false; scene.add(s); nLabels.push(s); }
 const activity = sprite('centre of activity', { font: '600 40px "Space Grotesk", sans-serif' }, 0.12); activity.visible = false; scene.add(activity);
 let shape = [], gridC = [], NL = 1, NW = 0, lattice = [], learned = [], learnBase = null, hue = [];
-const GAP = 5;
-function floorY(l) { return (l - (NL - 1) / 2) * GAP; }
+const GAP = 4.6;
+function floorX(l) { return (l - (NL - 1) / 2) * GAP; }   // floors sit side by side, left to right
+function homeDist() { const t = Math.tan(cam.fov * Math.PI / 360), half = (NL - 1) * GAP / 2 + 2.4, asp = innerWidth / Math.max(1, innerHeight); return Math.max(10, half / (t * Math.min(1.6, asp)), 3.2 / t); }
 function buildBrain() {
   if (!man) return; NL = man.cfg.L; NW = man.cfg.W; shape = gridShape(NW);
-  HOME.set(0, 1, Math.max(12, NL * GAP * 1.5)); if (!built1 && view === 'N' && !follow) { ctl.target.set(0, 0, 0); cam.position.copy(HOME); } built1 = true; BASE = HOME.length();
+  HOME.set(0, 1.5, homeDist()); if (!built1 && view === 'N' && !follow) { ctl.target.set(0, 0, 0); cam.position.copy(HOME); } built1 = true; BASE = HOME.length();
   gridC = [...Array(NW)].map((_, i) => gridSpot(i, shape).map((v, k) => shape[k] > 1 ? ((v / (shape[k] - 1)) * 2 - 1) * 0.85 : 0));
   hue = [...Array(NW)].map((_, i) => new THREE.Color().setHSL(i / NW * 0.92, 0.9, 0.6));
   lattice = []; const gs = [...Array(NW)].map((_, i) => gridSpot(i, shape));
@@ -382,8 +383,8 @@ function setView(v) { view = v; $('vW').setAttribute('aria-pressed', v === 'W');
   selN = -1; follow = null; showDetail(); ctl.target.set(0, 0, 0); cam.position.copy(v === 'N' ? HOME : new THREE.Vector3(0, 0.6, 9)); BASE = cam.position.length();
   if (v === 'W' && pts.length && !wordMesh) buildWords(); }
 $('vW').onclick = () => setView('W'); $('vN').onclick = () => setView('N');
-$('layer').onchange = () => { layerSel = +$('layer').value; const y = layerSel < 0 ? 0 : floorY(layerSel);
-  tmpA.subVectors(cam.position, ctl.target); ctl.target.set(0, y, 0); if (layerSel >= 0) tmpA.setLength(7); else tmpA.setLength(HOME.length()); cam.position.copy(ctl.target).add(tmpA); };
+$('layer').onchange = () => { layerSel = +$('layer').value; const x = layerSel < 0 ? 0 : floorX(layerSel);
+  tmpA.subVectors(cam.position, ctl.target); ctl.target.set(x, 0, 0); if (layerSel >= 0) tmpA.setLength(7); else tmpA.setLength(HOME.length()); cam.position.copy(ctl.target).add(tmpA); };
 
 // ---- controls (keys + pad, like the original)
 const keys = {}; let spin = 20, follow = null, wantDist = null;
@@ -472,8 +473,8 @@ function draw(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const sp = spin / 100 * 0.5 * dt; turn(0, 3, sp); turn(1, 4, sp * 0.7); turn(2, 5, sp * 0.5);
   const kk = 1.2 * dt; if (keys.w) turn(1, 3, kk); if (keys.s) turn(1, 3, -kk); if (keys.a) turn(0, 4, kk); if (keys.d) turn(0, 4, -kk); if (keys.q) turn(2, 5, kk); if (keys.e) turn(2, 5, -kk);
-  { const a = cubeGeo.attributes.position.array, y = view === 'N' && layerSel >= 0 ? floorY(layerSel) : 0, k = view === 'N' && layerSel < 0 ? 1.4 : 1;
-    CE6.forEach(([i, j], e) => { p3(CV6[i], k, tmpA, y); p3(CV6[j], k, tmpB, y); a.set([tmpA.x, tmpA.y, tmpA.z, tmpB.x, tmpB.y, tmpB.z], e * 6); }); cubeGeo.attributes.position.needsUpdate = true; }
+  { const a = cubeGeo.attributes.position.array, x = view === 'N' && layerSel >= 0 ? floorX(layerSel) : 0, k = view === 'N' && layerSel < 0 ? 1.4 : 1;
+    CE6.forEach(([i, j], e) => { p3(CV6[i], k, tmpA, 0, x); p3(CV6[j], k, tmpB, 0, x); a.set([tmpA.x, tmpA.y, tmpA.z, tmpB.x, tmpB.y, tmpB.z], e * 6); }); cubeGeo.attributes.position.needsUpdate = true; }
   const showN = view === 'N' && nMesh, showW = view === 'W' && wordMesh;
   [latL, learnL, upL, focusL, ring, activity].forEach(o => o.visible = !!showN); if (nMesh) nMesh.visible = !!showN; floorTags.forEach(s => s.visible = !!showN);
   if (!showN) nLabels.forEach(s => s.visible = false); if (tMesh && !showN) tMesh.visible = false;
@@ -481,19 +482,19 @@ function draw(now) {
   let followPos = null;
   if (showN) {
     const N = NL * NW; let cx = 0, cy = 0, cz = 0, ws = 0;
-    for (let l = 0; l < NL; l++) { const y = floorY(l), dim = layerSel >= 0 && l !== layerSel;
-      for (let i = 0; i < NW; i++) { const j = l * NW + i; p3(gridC[i], 1, NP[j], y);
+    for (let l = 0; l < NL; l++) { const x = floorX(l), dim = layerSel >= 0 && l !== layerSel;
+      for (let i = 0; i < NW; i++) { const j = l * NW + i; p3(gridC[i], 1, NP[j], 0, x);
         const a = acts ? Math.max(-1, Math.min(1, acts[j] / 2)) : 0, s = (dim ? 0.5 : 0.8) + 1.2 * Math.abs(a) + (j === selN ? 0.8 : 0);
         mtx.makeScale(s, s, s).setPosition(NP[j]); nMesh.setMatrixAt(j, mtx);
         col.copy(hue[i]).multiplyScalar(dim ? 0.12 : 0.35);
         if (a > 0) col.lerp(tmpCol.setRGB(1, 0.77, 0.42), a); else if (a < 0) col.lerp(tmpCol.setRGB(0.36, 0.55, 1), -a);
         if (j === selN) col.lerp(WH, 0.5);
         nMesh.setColorAt(j, col); if (a > 0 && !dim) { cx += NP[j].x * a; cy += NP[j].y * a; cz += NP[j].z * a; ws += a; } }
-      floorTags[l].position.set(-4.2, y + 1.2, 0); floorTags[l].material.opacity = dim ? 0.3 : 1; }
+      floorTags[l].position.set(x, 2.9, 0); floorTags[l].material.opacity = dim ? 0.3 : 1; }
     nMesh.instanceMatrix.needsUpdate = true; if (nMesh.instanceColor) nMesh.instanceColor.needsUpdate = true;
     if (tMesh) { tMesh.visible = true; const tc = [0, 0, 0, 0, 0, 0];
       for (let k = 0; k < tHome.length; k++) { const [l, i, sh, h, born] = tHome[k], dim = layerSel >= 0 && l !== layerSel;
-        for (let q = 0; q < 6; q++) tc[q] = gridC[i][q] * sh; p3(tc, 1, TP[k], floorY(l));
+        for (let q = 0; q < 6; q++) tc[q] = gridC[i][q] * sh; p3(tc, 1, TP[k], 0, floorX(l));
         const age = (now - born) / 1000, fresh = age < 10 ? 1 - age / 10 : 0, s = (dim ? 0.6 : 1) * (1 + 2.5 * fresh);
         mtx.makeScale(s, s, s).setPosition(TP[k]); tMesh.setMatrixAt(k, mtx);
         col.copy(hue[i]).multiplyScalar(dim ? 0.08 : 0.28); if (fresh) col.lerp(tmpCol.setRGB(1, 0.77, 0.42), fresh); tMesh.setColorAt(k, col); }
