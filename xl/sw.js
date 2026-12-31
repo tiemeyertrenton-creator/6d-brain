@@ -1,9 +1,9 @@
 // Lets the 6D Brain app open with no internet: keeps a copy of the app's own files and the libraries it uses.
 // AI model downloads are NOT handled here (the AI keeps those in its own storage).
-const CACHE = 'xl-app-v1';
+const CACHE = 'sw6d-app-v2';   // own name, so the brain helper's cache clean-up never deletes it
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith('xl-app-') && k !== CACHE) await caches.delete(k);
+  for (const k of await caches.keys()) if ((k.startsWith('xl-app-') || k.startsWith('sw6d-app-')) && k !== CACHE) await caches.delete(k);
   await self.clients.claim(); })()));
 const LIBS = /^(https:\/\/(cdn\.jsdelivr\.net|esm\.run|fonts\.googleapis\.com|fonts\.gstatic\.com)\/)/;
 self.addEventListener('fetch', e => {
