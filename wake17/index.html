@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wake the 17th Dimension</title>
-<meta name="claude:search" content="A WebXR virtual reality toy for headsets like Meta Quest, also playable on a phone or computer. A glowing 17-dimensional fractal floats in front of you. Touch 14 sleeping wisps to wake the hidden dimensions, grow a coral world around you and call a whale made of light. Twist it with your wrists, pull the fractal open with your hands and zoom through 17 layers from the size of the universe to a finish, ride the whale, paint with light, and use a floating computer with a web browser, videos, radio, weather, notes and paint. Calm, kid friendly, vivid particles in a deep space night with a galaxy, stars and nebulas.">
+<meta name="claude:search" content="A WebXR virtual reality toy for headsets like Meta Quest, also playable on a phone or computer. A glowing 17-dimensional fractal floats in front of you. Zoom through 17 layers, where the first is one-dimensional, the second flat, the third solid and so on up to 17 dimensions, with coral trees, a galaxy and a whale made of light around you. Twist it with your wrists, pull the fractal open with your hands, ride the whale, paint with light, and use a floating computer with a web browser, videos, radio, weather, notes and paint. Calm, kid friendly, vivid particles in a deep space night with a galaxy, stars and nebulas.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap">
 <style>
 body{margin:0;height:100dvh;overflow:hidden;background:#07051a;color:#f3efff;color-scheme:dark;font:16px/1.45 Fredoka,system-ui,sans-serif}
@@ -33,7 +33,7 @@ body.pc nav,body.pc header,body.pc #gauge,body.pc #place{visibility:hidden}
 <canvas id="c" aria-label="A glowing fractal with small sleeping creatures around it"></canvas>
 <header>
   <h1>Wake the 17th Dimension</h1>
-  <p><span id="count">3 of 17 awake</span> <span id="hint">Loading the fractal…</span></p>
+  <p><span id="count">You are in 1D.</span> <span id="hint">Loading the fractal…</span></p>
 </header>
 <div id="gauge" role="progressbar" aria-label="How deep you are" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="fill"></i></div>
 <p id="place"><b id="lname"></b><span id="where"></span></p>
@@ -41,18 +41,18 @@ body.pc nav,body.pc header,body.pc #gauge,body.pc #place{visibility:hidden}
 <nav>
   <button id="vr" class="go" hidden>Enter VR</button>
   <button id="ar" class="go" hidden>Put it in my room</button>
-  <button id="shape">Shape: Crystal</button>
+  <button id="shape">Shape: Mix</button>
   <button id="twist" aria-pressed="false">Twist</button>
   <button id="dive" aria-pressed="false">Dive</button>
   <button id="comp">Computer</button>
-  <button id="ride" hidden>Ride the whale</button>
+  <button id="ride">Ride the whale</button>
   <button id="reset">Start over</button>
   <p id="vrnote" hidden></p>
 </nav>
 <script type="module">
 import * as THREE from 'three';
 const $=id=>document.getElementById(id);
-const D=17,HID=14,TAU=Math.PI*2;
+const D=17,TAU=Math.PI*2;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches?.35:1;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
@@ -111,53 +111,84 @@ const PAL=[
  [[.04,.86,.52],[.10,.34,1],[.95,.12,.62]],
  [[1,.14,.60],[.46,.16,1],[.04,.80,.95]],
  [[1,.30,.03],[.86,.04,.34],[.22,.26,1]]];
-const VS=`
-attribute vec4 a0,a1,a2,a3,b0,b1,b2,b3;attribute vec2 a4,b4;
-uniform vec4 X[4],Y[4],Z[4],W[4];uniform vec4 L;uniform float morph,scale,alpha,px,burst,time,hue,wr;uniform vec3 c0,c1,c2,wax;
-varying vec3 vC;
-void main(){
-  float s=a4.y,m=smoothstep(0.,1.,clamp(morph*1.6-s*.6,0.,1.));
-  vec4 p0=mix(a0,b0,m),p1=mix(a1,b1,m),p2=mix(a2,b2,m),p3=mix(a3,b3,m);float p4=mix(a4.x,b4.x,m);
-  vec4 q=vec4(dot(p0,X[0])+dot(p1,X[1])+dot(p2,X[2])+dot(p3,X[3])+p4*L.x,
-              dot(p0,Y[0])+dot(p1,Y[1])+dot(p2,Y[2])+dot(p3,Y[3])+p4*L.y,
-              dot(p0,Z[0])+dot(p1,Z[1])+dot(p2,Z[2])+dot(p3,Z[3])+p4*L.z,
-              dot(p0,W[0])+dot(p1,W[1])+dot(p2,W[2])+dot(p3,W[3])+p4*L.w);
-  float w=clamp(q.w,-.9,.9);
-  vec3 p=q.xyz/(1.-.45*w);
-  p*=1.+burst*(.3+1.6*s)+sin(m*3.14159)*(.15+.5*s);
-  float ta=wr*dot(p,wax),cs=cos(ta),sn=sin(ta);p=p*cs+cross(wax,p)*sn+wax*dot(wax,p)*(1.-cs);
-  vec4 mv=modelViewMatrix*vec4(p*scale,1.);
-  float d=max(-mv.z,.02);
-  gl_Position=projectionMatrix*mv;
-  float size=px*(.0016+.0052*pow(fract(s*7.13),6.))*mix(.75,1.5,clamp(scale,0.,1.))/d;
-  gl_PointSize=clamp(size,1.4,20.);
-  float r=length(q.xyz),t=fract(.32*r+.45*w+hue);
-  vec3 c=t<.3333?mix(c0,c1,t*3.):t<.6667?mix(c1,c2,t*3.-1.):mix(c2,c0,t*3.-2.);
-  float tw=.8+.2*sin(time*(.6+s)+s*60.);
-  vC=c*alpha*tw*smoothstep(.12,.5,d)*min(1.,size*size/1.96+.25);
-}`;
 const FS=`varying vec3 vC;void main(){vec2 u=gl_PointCoord*2.-1.;float r=dot(u,u);if(r>1.)discard;float g=(1.-r);gl_FragColor=vec4(vC*g*g*1.25,1.);}`;
-const geo=new THREE.BufferGeometry();
+/* ---------- the fractal: layer 1 is one-dimensional, layer 2 is two-dimensional ... layer 17 has 17 dimensions ----------
+   It is 103 copies nested inside each other. Each copy belongs to one layer and is built, on the graphics chip, only from
+   the axes that layer has: every line, panel and spark is a point in n dimensions, turned in n dimensions and then
+   flattened to the 3 we can see. Every copy has its own recipe, so no two look alike. */
+const SHN=['Mix','Crystal','Hypercube','Ribbon','Coral'],MIXT=[1,0,2,3,1,0],LV=7;
+const FGLSL=`
+uniform vec4 P[119];uniform float R0,n1,gid,sA,sides,dk,tA,tB,morph,scale,alpha,px,burst,time,hue,wr,lmax,zl;uniform vec3 c0,c1,c2,wax;
+uint pcg(uint v){v=v*747796405u+2891336453u;uint w=((v>>((v>>28u)+4u))^v)*277803737u;return(w>>22u)^w;}
+float rn(inout uint s){s=pcg(s);return float(s>>8)/16777216.;}
+vec4 cube(int l,uint b){vec4 c=vec4(0.);int n=int(n1);for(int i=0;i<17;i++){if(i>=n)break;c+=((b>>uint(i))&1u)==1u?P[l*17+i]:-P[l*17+i];}return c*(n1<1.5?1.:n1<2.5?.7:.58);}
+vec4 loopc(int l,float t){vec4 c=vec4(0.);float a=n1<2.5?.8:.72,f=1.;int n=int(n1);for(int j=0;j<9;j++){int i=j*2;if(i>=n)break;c+=a*sin(f*t+float(j))*P[l*17+i]*(j==0?1.:sA);if(i+1<n)c+=a*cos(f*t+float(j)*.6)*P[l*17+i+1]*(j==0?1.:sA);a*=n1<2.5?.5:.66;f+=2.+float(j);}
+  if(n1<2.5&&n1>1.5)c+=.28*(sin(t*sides)*P[l*17]+cos(t*sides)*P[l*17+1]);return c;}
+vec4 gon(int l,float i){float a=6.28318*i/sides+1.5708;return cos(a)*P[l*17]+sin(a)*P[l*17+1];}
+vec4 tip(int l,inout uint s){float u=rn(s)*n1*2.;int i=int(u*.5);return(fract(u*.5)<.5?1.:-1.)*P[l*17+min(i,int(n1)-1)]*sA;}
+void gen(int ty,uint seed,out vec4 a,out vec4 b,out vec4 c,out float lev,out float sz,out float ad){
+  uint s=seed;float u=rn(s);int L=u<.07?0:u<.19?1:u<.38?2:u<.60?3:u<.80?4:u<.93?5:6;L=min(L,int(lmax));if(n1<1.5)L=2+int(u*4.99);if(ty==1&&n1>4.5)L=min(L,u>.86?2:u>.5?1:0);
+  vec4 o=vec4(0.);float k=(1.-R0)*1.12;ad=0.;
+  for(int l=0;l<LVN;l++){if(l>=L)break;vec4 v;
+    if(n1<1.5)v=P[l*17]*(-1.+2.*floor(rn(s)*sides)/(sides-1.));
+    else if(ty==1)v=cube(l,pcg(s=pcg(s)));
+    else if(ty==2)v=loopc(l,rn(s)*6.28318);
+    else if(n1<2.5)v=gon(l,floor(rn(s)*sides));
+    else v=tip(l,s);
+    ad+=k*(v.w+.5*rn(s));o+=v*k;k*=R0;}
+  int l=L;lev=float(L);sz=k;
+  if(n1<1.5){a=-P[l*17]*.92;b=-a;c=a;}
+  else if(ty==1){uint q=pcg(s=pcg(s));int n=int(n1),i=int(rn(s)*n1),j=int(rn(s)*n1);if(j==i)j=(i+1)%n;a=cube(l,q);b=cube(l,q^(1u<<uint(i)));c=cube(l,q^(1u<<uint(i))^(1u<<uint(j)));}
+  else if(ty==2){float t=rn(s)*6.28318;a=loopc(l,t);b=loopc(l,t+.075);c=a*.72;}
+  else if(n1<2.5){float i=floor(rn(s)*sides);a=gon(l,i);b=ty==3?vec4(0.):gon(l,i+(rn(s)<.6?1.:2.));c=vec4(0.);}
+  else if(ty==3){a=vec4(0.);b=tip(l,s);c=(b+tip(l,s))*.5;}
+  else{a=tip(l,s);b=tip(l,s);c=tip(l,s);}
+  a=o+a*k;b=o+b*k;c=o+c*k;}
+vec3 flat3(vec4 q){vec3 p=n1>3.5?q.xyz/(1.-.34*clamp(q.w,-1.6,1.6)):q.xyz;float ta=wr*dot(p,wax),cs=cos(ta),sn=sin(ta);return p*cs+cross(wax,p)*sn+wax*dot(wax,p)*(1.-cs);}
+vec3 pick(float t){t=fract(t);return t<.3333?mix(c0,c1,t*3.):t<.6667?mix(c1,c2,t*3.-1.):mix(c2,c0,t*3.-2.);}
+void both(uint sd,out vec4 a,out vec4 b,out vec4 c,out float lev,out float sz,out float ad){gen(int(tA),sd,a,b,c,lev,sz,ad);
+  if(morph>.001){vec4 a2,b2,c2_;float l2,s2,d2;gen(int(tB),sd,a2,b2,c2_,l2,s2,d2);float m=smoothstep(0.,1.,clamp(morph*1.6-.6*fract(float(sd%997u)*.0618),0.,1.));a=mix(a,a2,m);b=mix(b,b2,m);c=mix(c,c2_,m);sz=mix(sz,s2,m);ad=mix(ad,d2,m);}}
+`.replace('LVN',LV);
+const FVS=(main,vary)=>`${vary}${FGLSL}void main(){uint sd=uint(position.x)*2654435u+uint(gid)*7919u+17u;vec4 a,b,c;float lev,sz,ad;both(sd,a,b,c,lev,sz,ad);${main}}`;
+const FK={
+ lines:{n:44000,v:2,vs:FVS(`vec3 p=flat3(position.y<.5?a:b)*(1.+burst*(.3+fract(ad*7.)));vec4 mv=modelViewMatrix*vec4(p*scale,1.);float d=max(-mv.z,.02);gl_Position=projectionMatrix*mv;
+   float big=sz*scale/d,run=pow(.5+.5*sin(time*1.3+length(p)*7.-lev*1.7+ad*5.),6.);float base=n1<1.5?.6+.4*fract(ad*3.7+lev*.31):n1<2.5?.62+.38*exp(-lev*.3):.34+.66*exp(-lev*.42);
+   vC=pick(.42*length(p)+.40*ad+.19*lev+hue)*alpha*(base+.5*run)*(.55+.45*smoothstep(3.,.5,d))*smoothstep(.0015,.03,big)*smoothstep(.07,.3,d);if(n1>6.5&&tA>.5&&tA<1.5&&position.x>9000.-430.*n1)vC=vec3(0.);`,'varying vec3 vC;'),fs:'varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.);}'},
+ dots:{n:26000,v:1,vs:FVS(`float q=fract(ad*13.7+position.x*.618);vec3 p=flat3(n1<1.5?mix(a,b,q):q<.75?a:mix(a,b,.5))*(1.+burst*(.3+1.4*q));vec4 mv=modelViewMatrix*vec4(p*scale,1.);float d=max(-mv.z,.02);gl_Position=projectionMatrix*mv;
+   float s=px*(n1<1.5?.006:.0018+.0075*pow(q,7.))*mix(.7,1.4,clamp(scale,0.,1.))/d;gl_PointSize=clamp(s,1.3,22.);
+   vC=mix(pick(.30*length(p)+.33*ad+.15*lev+hue+.08),vec3(1.),.22*pow(q,7.))*alpha*(.8+.3*sin(time*(.6+q)+q*60.))*smoothstep(.08,.35,d)*min(1.,s*s/1.7+.2)*dk*(.10+.9*pow(q,5.));if(n1>6.5&&tA>.5&&tA<1.5&&position.x>1500.)vC=vec3(0.);`,'varying vec3 vC;'),fs:FS},
+ panes:{n:1500,v:3,vs:FVS(`vB=position.y<.5?vec3(1.,0.,0.):position.y<1.5?vec3(0.,1.,0.):vec3(0.,0.,1.);vec3 p=flat3(position.y<.5?a:position.y<1.5?b:c)*(1.+burst*.6);vec4 mv=modelViewMatrix*vec4(p*scale,1.);float d=max(-mv.z,.02);gl_Position=projectionMatrix*mv;
+   vC=pick(.33*ad+.2*lev+hue+.4+.12*position.y)*alpha*(n1<1.5?0.:n1<2.5?.55:.42)*smoothstep(.12,.6,d);`,'varying vec3 vC,vB;'),fs:'varying vec3 vC,vB;void main(){float e=min(vB.x,min(vB.y,vB.z));gl_FragColor=vec4(vC*(.35+1.5*exp(-e*14.)),1.);}'}};
+const CRISP={...GLOW,blendEquation:THREE.MaxEquation,blendEquationAlpha:THREE.AddEquation};
 const heart=new THREE.Group();scene.add(heart);
-const layers=[0,1,2].map(()=>{
-  const v4=()=>[0,1,2,3].map(()=>new THREE.Vector4());
-  const m=new THREE.ShaderMaterial({...GLOW,vertexShader:VS,fragmentShader:FS,uniforms:{X:{value:v4()},Y:{value:v4()},Z:{value:v4()},W:{value:v4()},L:{value:new THREE.Vector4()},
-    morph:{value:0},scale:{value:1},alpha:{value:1},px:{value:900},burst:{value:0},time:{value:0},hue:{value:0},wr:{value:0},wax:{value:new THREE.Vector3(1,0,0)},c0:{value:new THREE.Color()},c1:{value:new THREE.Color()},c2:{value:new THREE.Color()}}});
-  const p=new THREE.Points(geo,m);p.frustumCulled=false;heart.add(p);return p});
-let count=60000;
-function setAttrs(pre,at){at.forEach((a,i)=>geo.setAttribute(pre+i,a))}
-let shape=0,next=0,morph=0;
-setAttrs('a',bake(SHAPES[0]));setAttrs('b',SHAPES[0].attr);
-geo.setAttribute('position',SHAPES[0].attr[0]); // the shader ignores it, but three.js reads its length to know how many points to draw
+for(const k in FK){const o=FK[k],A=new Float32Array(o.n*o.v*3);for(let i=0;i<o.n;i++)for(let j=0;j<o.v;j++)A.set([i,j,0],(i*o.v+j)*3);o.g=new THREE.BufferGeometry();o.g.setAttribute('position',new THREE.BufferAttribute(A,3))}
+const layers=[0,1,2].map(()=>{const grp=new THREE.Group();heart.add(grp);
+  const u={};for(const k of['R0','n1','gid','sA','sides','tA','tB','morph','scale','alpha','px','burst','time','hue','wr','lmax','zl','dk'])u[k]={value:0};u.P={value:[...Array(119)].map(()=>new THREE.Vector4())};for(const k of['c0','c1','c2'])u[k]={value:new THREE.Color()};u.wax={value:V(1,0,0)};
+  for(const [k,C] of[['panes',THREE.Mesh],['lines',THREE.LineSegments],['dots',THREE.Points]]){const uu={...u,lmax:{value:k==='panes'?3:6}},m=new C(FK[k].g,new THREE.ShaderMaterial({...(k==='dots'?GLOW:CRISP),side:THREE.DoubleSide,vertexShader:FK[k].vs,fragmentShader:FK[k].fs,uniforms:uu}));m.frustumCulled=false;grp.add(m)}
+  grp.u=u;return grp});
+let count=60000,shape=0,next=0,morph=0;
 
-/* ---------- the 17D rotation ---------- */
-const M=[...Array(D)].map((_,i)=>Float64Array.from({length:D},(_,k)=>+(i===k)));
-const gate=new Float32Array(D);
-function turn(i,j,a){const c=Math.cos(a),s=Math.sin(a),A=M[i],B=M[j];for(let k=0;k<D;k++){const x=A[k],y=B[k];A[k]=c*x-s*y;B[k]=s*x+c*y}}
-function tidy(){for(let i=0;i<D;i++){for(let j=0;j<i;j++){let d=0;for(let k=0;k<D;k++)d+=M[i][k]*M[j][k];for(let k=0;k<D;k++)M[i][k]-=d*M[j][k]}const n=Math.hypot(...M[i]);for(let k=0;k<D;k++)M[i][k]/=n}}
-const lean=[...Array(D)].map(()=>new THREE.Vector3(gauss(),gauss(),gauss()).normalize());
-function twist(v){let any=false;for(let d=3;d<D;d++)if(wisps[d-3].awake){any=true;turn(d%3,d,v.dot(lean[d]))}
-  if(!any){if(v.length()>.1)say('Wake a wisp first, then you can twist.',3)}else did.twist=true}
+/* ---------- turning in n dimensions: one rotation for every kind of space, 1D to 17D ---------- */
+const MN=[...Array(D+1)].map((_,n)=>[0,1,2,3].map(i=>Float64Array.from({length:D},(_,k)=>+(i===k&&k<n))));
+const act=new Set([1]),coil=V(.6,.2,.9);
+function spinN(n,i,j,a){if(j>=n)return;const c=Math.cos(a),s=Math.sin(a);for(const r of MN[n]){const x=r[i],y=r[j];r[i]=c*x-s*y;r[j]=s*x+c*y}}
+function mixUp(f=rnd){for(let n=4;n<=D;n++)for(let q=0;q<n*4;q++){const i=f()*n|0,j=f()*n|0;if(i<j)spinN(n,i,j,(f()-.5)*(n===4?.9:2.6))}}
+mixUp();
+function turnAll(v,k=1){for(const n of act){if(n>1)spinN(n,0,1,v.dot(lean[0])*k);if(n>2){spinN(n,0,2,v.dot(lean[1])*k);spinN(n,1,2,v.dot(lean[2])*k)}for(let d=3;d<n;d++)spinN(n,d%3,d,v.dot(lean[d])*k)}coil.addScaledVector(v,.55*k)}
+const lean=[...Array(D)].map(()=>V(gauss(),gauss(),gauss()).normalize());
+function twist(v){if(layerNow===0){if(v.length()>.05)say('A line has nothing to twist. Zoom in to reach 2D.',4)}else did.twist=true;turnAll(v)}
+/* what copy number G is made of */
+const jit=(G,k)=>{const x=Math.sin(G*12.9898+k*78.233+1.7)*43758.5453;return x-Math.floor(x)};
+const dimOf=G=>layerOf(Math.max(START_D,G-.3))+1,typeOf=(G,s)=>s?s-1:MIXT[G%6];
+const row17=new Float64Array(D);
+function recipe(G,u){const n=dimOf(G),ty=typeOf(G,shape);u.n1.value=n;u.gid.value=G;u.tA.value=ty;u.tB.value=typeOf(G,next);
+  u.sides.value=n===1?2+(G%3):[6,4,5,3,8,7][G%6];const low=n===1?.31-.03*(G%3)+.02:n===2?[.40,.42,.38,.48,.34,.36][G%6]:ty===1?.40:ty===2?.33:ty===3?.52:.43;
+  u.R0.value=low+(n<2?0:(jit(G,1)-.5)*.06+.045*Math.sin(coil.y*.9+G*1.3));u.sA.value=n>3?Math.sqrt(n/3):1;
+  // each level inside is turned a little more than the one around it, inside the same n dimensions
+  const cu=n<2?0:(jit(G,2)-.5)*1.5+.75*Math.sin(coil.x*.8+G*.9),cv=n<3?0:(jit(G,3)-.5)*1.3+.7*Math.sin(coil.z*.8+G*1.7);
+  for(let q=0;q<4;q++){row17.set(MN[n][q]);for(let k=0;k<n;k++)row17[k]*=amp[k];for(let l=0;l<LV;l++){for(let k=0;k<D;k++)u.P.value[l*17+k].setComponent(q,k<n?row17[k]:0);
+    if(n>1){const g=(i,j,a)=>{const c=Math.cos(a),s=Math.sin(a),x=row17[i],y=row17[j];row17[i]=c*x-s*y;row17[j]=s*x+c*y};g(0,1,cu);for(let k=2;k<n;k++)g(k-1,k,k%2?cv*.8:cv*.6+cu*.3)}}}
+  return n}
 
 /* ---------- sky and floor ---------- */
 const sky=new THREE.Mesh(new THREE.SphereGeometry(60,32,20),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{t:{value:0},k:{value:0},dawn:{value:0},c0:{value:new THREE.Color()},c1:{value:new THREE.Color()},c2:{value:new THREE.Color()}},
@@ -203,7 +234,7 @@ const land=(()=>{const n=52000,P=new Float32Array(n*3),I=new Float32Array(n*4),c
     float q=fract(info.x);vec3 c=q<.3333?mix(c0,c1,q*3.):q<.6667?mix(c1,c2,q*3.-1.):mix(c2,c0,q*3.-2.);
     vC=c*g*.75*smoothstep(.2,.9,d)*exp(-d*.035);}`,fragmentShader:FS});
   const o=new THREE.Points(g,m);o.frustumCulled=false;o.renderOrder=-5;scene.add(o);o.trees=trees;return o})();
-/* the whale of light: comes when five wisps are awake */
+/* the whale of light */
 const whale=(()=>{const n=9000,P=new Float32Array(n*3),I=new Float32Array(n);
   for(let i=0;i<n;i++){const z=rnd();let x,y,w;
     if(z<.72){const u=rnd(),r=.27*Math.pow(Math.sin(Math.PI*Math.pow(u,1.45)),.62)*(1-.25*(1-u))+.012,a=rnd()*TAU;x=u*2-1;y=Math.sin(a)*r*(Math.sin(a)<0?.8:1);w=Math.cos(a)*r;I[i]=Math.sin(a)<-.35?1:.35+.25*Math.sin(x*24+a*3)}
@@ -219,72 +250,26 @@ const whale=(()=>{const n=9000,P=new Float32Array(n*3),I=new Float32Array(n);
     vC=mix(c0,c1,clamp(v,0.,1.))*(v>1.5?1.6:.2+.4*v)*k;}`,fragmentShader:FS});
   const o=new THREE.Points(g,m);o.frustumCulled=false;o.scale.setScalar(2.1);o.visible=false;scene.add(o);return o})();
 let rideK=0,whaleK=0,whaleA=-1.2,whaleSong=0;const wp=V(),wq=V();
-function world(dt,px){const k=awakeCount()/HID,u=land.material.uniforms,w=whale.material.uniforms;
+function world(dt,px){const k=1,u=land.material.uniforms,w=whale.material.uniforms;
   u.k.value=lerp(u.k.value,k,1-Math.exp(-dt*.7));u.t.value=now*calm;u.px.value=w.px.value=px;u.c0.value.copy(cur[0]);u.c1.value.copy(cur[1]);u.c2.value.copy(cur[2]);w.c0.value.copy(cur[2]);w.c1.value.copy(cur[1]);
-  const here=awakeCount()>=5;whaleK=lerp(whaleK,here?1:0,1-Math.exp(-dt*.5));whale.visible=whaleK>.01;w.k.value=whaleK;w.t.value=now;
+  whaleK=lerp(whaleK,1,1-Math.exp(-dt*.5));whale.visible=whaleK>.01;w.k.value=whaleK;w.t.value=now;
   if(whale.visible){whaleA=(whaleA+dt*(.1+.05*rideK)*calm)%TAU;rideK=lerp(rideK,riding?1:0,1-Math.exp(-dt*.25));whale.scale.setScalar(2.1+.9*rideK);const R1=5.4+rideK*1.6,at=(a,o)=>o.set(Math.sin(a)*R1,2.5+.55*Math.sin(a*2)+rideK*(1.5+.9*Math.sin(a*3)),(xrOn?0:-1.5)-Math.cos(a)*R1);at(whaleA,wp);at(whaleA+.05,wq);whale.position.copy(wp);
     wq.sub(wp).normalize();fwd.copy(wq);whale.quaternion.setFromUnitVectors(U.set(1,0,0),wq.setY(wq.y*.6).normalize());if(whaleR>0&&!riding)whale.quaternion.multiply(Q.setFromAxisAngle(U.set(1,0,0),smooth(0,1,1-whaleR)*TAU));
     if(now>whaleSong){whaleSong=now+13+rnd()*8;moan(wp)}}}
 
-/* ---------- wisps, one for each hidden dimension ---------- */
+/* ---------- places and small helpers ---------- */
 scene.add(new THREE.HemisphereLight(0xffffff,0x3a7080,3.3));
 const sph=new THREE.SphereGeometry(1,20,14);
 const inst=(n,mat)=>{const m=new THREE.InstancedMesh(sph,mat,n);m.frustumCulled=false;scene.add(m);return m};
-const mBody=inst(HID*4,new THREE.MeshStandardMaterial({roughness:.45}));
-const mEye=inst(HID*2,new THREE.MeshBasicMaterial({color:0xffffff}));
-const mPup=inst(HID*2,new THREE.MeshBasicMaterial({color:0x07222a}));
-const mCheek=inst(HID*2,new THREE.MeshBasicMaterial({color:0xff8f8f}));
-const wisps=[...Array(HID)].map((_,i)=>({i,dim:i+4,awake:false,open:0,hop:0,ph:rnd()*TAU,home:V(),pos:V(),vel:V(),tail:[V(),V(),V()],col:new THREE.Color().setHSL((i/HID*.9+.02)%1,.95,.6),blink:rnd()*5,beat:0,q:new THREE.Quaternion()}));
-wisps.forEach((w,i)=>{for(let k=0;k<4;k++)mBody.setColorAt(i*4+k,w.col)});
 let center=V(0,1.35,0),headY=1.55;
-function layout(xr){galaxy.wp.set(...(xr?[-17,15,-27]:[8.5,10.5,-33]));
-  wisps.forEach((w,i)=>{const side=i%2?1:-1,row=i>>1;
-    if(xr){const a=(.5+row*.24)*side,r=.62+.1*(row%3);w.home.set(Math.sin(a)*r,headY-.12-.17*(row%3)+.06*side,-Math.cos(a)*r)}
-    else{const a=i/HID*TAU+.22,k=innerWidth<innerHeight?.76:1.35;w.home.set(center.x+Math.cos(a)*.62*k,center.y+Math.sin(a)*.62*(2-k*.98),center.z+.12*Math.sin(i*2.4))}
-    if(!w.awake){w.pos.copy(w.home);w.tail.forEach(t=>t.copy(w.home))}});
-}
+function layout(xr){galaxy.wp.set(...(xr?[-17,15,-27]:innerWidth<innerHeight?[-5,9.5,-33]:[3.5,12.5,-33]))}
 const M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=V(),T=V(),U=V(),head=V(0,1.5,2);
 function put(mesh,i,p,q,x,y,z){mesh.setMatrixAt(i,M4.compose(p,q,S.set(x,y,z)))}
 const look=new THREE.Matrix4(),UP=V(0,1,0);
-function wispStep(dt,t){
-  const n=awakeCount();
-  wisps.forEach((w,i)=>{
-    w.open=lerp(w.open,w.awake?1:0,1-Math.exp(-dt*5));w.hop=Math.max(0,w.hop-dt*1.4);
-    const goal=T;
-    if(w.awake){const a=t*.22*calm+i/HID*TAU,R0=.6+.08*Math.sin(t*.4+i*1.7);
-      goal.set(Math.cos(a)*R0,.26*Math.sin(a*2+i)+.05*Math.sin(t+i),Math.sin(a)*R0*.7).add(center).add(held);
-      // awake wisps are curious about a still hand nearby
-      for(const h of hands)if(h.on&&h.speed<.25&&!comp.want&&!riding&&menuK<.1){const d=h.tip.distanceTo(w.pos);if(d<.5)goal.lerp(U.copy(h.tip).add(V(Math.sin(i*2+t)*.09,.09+Math.cos(i+t)*.03,Math.cos(i*2+t)*.09)),.85)}
-      w.free=Math.max(0,(w.free||0)-dt);const fr=w.free>0?.25:1;w.vel.addScaledVector(goal.sub(w.pos),dt*5*fr).multiplyScalar(Math.exp(-dt*2.6*fr))
-    }else{goal.copy(w.home);if(comp.open>.05){goal.x*=1+comp.open*(xrOn?1.3:0);if(xrOn)goal.z*=1+comp.open*.4}goal.y+=Math.sin(t*.9+w.ph)*.014;w.vel.addScaledVector(goal.sub(w.pos),dt*9).multiplyScalar(Math.exp(-dt*4))}
-    if(w.by){w.pos.lerp(w.by.tip,1-Math.exp(-dt*18));w.vel.copy(w.by.vel)}
-    w.pos.addScaledVector(w.vel,w.by?0:dt);
-    look.lookAt(head,w.pos,UP);Q.setFromRotationMatrix(look);w.q.slerp(Q,1-Math.exp(-dt*6));
-    const s=(xrOn?.034:.047)*(1+.25*Math.sin(w.hop*Math.PI)),br=1+.05*Math.sin(t*(w.awake?3:1.2)+w.ph);
-    let prev=w.pos;w.tail.forEach((p,k)=>{U.copy(prev);if(!w.awake)U.y-=s*.5;p.lerp(U,1-Math.exp(-dt*(w.awake?9:4)));const d=p.distanceTo(prev),mx=s*(1.05-k*.2);if(d>mx)p.sub(prev).multiplyScalar(mx/d).add(prev);prev=p});
-    put(mBody,i*4,w.pos,w.q,s*br,s/br,s*br);
-    w.tail.forEach((p,k)=>put(mBody,i*4+k+1,p,w.q,s*(.68-k*.17),s*(.68-k*.17),s*(.68-k*.17)));
-    w.blink-=dt;if(w.blink<-.14)w.blink=2+rnd()*4;const lid=Math.max(.1,w.open*(w.blink<0?.1:1));
-    for(let e=0;e<2;e++){const x=(e?1:-1)*s*.4;
-      put(mEye,i*2+e,U.set(x,s*.2,s*.82).applyQuaternion(w.q).add(w.pos),w.q,s*.27,s*.31*lid,s*.2);
-      const o=w.awake?1:.0001;
-      put(mPup,i*2+e,U.set(x,s*.2,s*.95).applyQuaternion(w.q).add(w.pos),w.q,s*.16*o,s*.21*lid*o,s*.13*o);
-      put(mCheek,i*2+e,U.set(x*1.55,-s*.12,s*.76).applyQuaternion(w.q).add(w.pos),w.q,s*.14,s*.08,s*.06)}
-    // each awake wisp sings its own note on its own beat
-    if(w.awake&&t>w.beat){const step=[2.4,3.2,4,4.8,6.4][i%5];w.beat=(w.beat&&t-w.beat<9?w.beat:Math.floor(t*2.5)/2.5)+step;note(i,.05/(1+n*.06),w.pos);w.hop=Math.max(w.hop,.6)}
-  });
-  for(const m of[mBody,mEye,mPup,mCheek])m.instanceMatrix.needsUpdate=true;
-}
-const awakeCount=()=>wisps.reduce((n,w)=>n+w.awake,0);
-let finale=0,done=false,wakeN=0;const did={};
-function wake(w,h){
-  if(w.awake){w.hop=1;note(w.i,.1,w.pos);w.vel.y+=.4;buzz(h,.25,40);return}
-  w.awake=true;w.hop=1;w.beat=now+2;w.vel.set(0,.9,0);chime(w);buzz(h,.7,120);ring(w.pos,w.col);wakeN=awakeCount();
-  if(wakeN===HID){done=true;finale=1;setTimeout(fanfare,500);say('All 17 dimensions are awake. It is yours to play with!',7)}
-  else if(wakeN===5)say('Something huge heard the song. Look up and around!',8);
-  else say(wakeN===1?`Dimension ${w.dim} is awake! See the shape change.`:`Dimension ${w.dim} is awake!`,4);
-  refresh();
-}
+/* the coral trees hum to themselves, one soft note at a time */
+let hum=2;
+function humStep(t){if(t<hum)return;hum=t+.8+Math.random()*1.6;const i=Math.random()*land.trees.length|0,q=land.trees[i];q.pulse=Math.max(q.pulse,.3);T.set(q.x,q.y+q.h*.6,q.z);tone(freq((i*2)%13),.035,0,2.4,T)}
+const did={};
 /* rings of light when something wakes */
 const rings=[...Array(8)].map(()=>{const m=new THREE.Mesh(new THREE.TorusGeometry(1,.012,6,64),new THREE.MeshBasicMaterial({...GLOW,color:0xffffff}));m.visible=false;m.life=0;scene.add(m);return m});
 function ring(p,col,big=1){const m=rings.find(r=>r.life<=0)||rings[0];m.life=1;m.big=big;m.col=col;m.position.copy(p);m.lookAt(head);m.visible=true}
@@ -311,47 +296,43 @@ function moan(pos){if(!AC||AC.state!=='running')return;const t=AC.currentTime,o=
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+1);g.gain.linearRampToValueAtTime(.1,t+2.6);g.gain.linearRampToValueAtTime(0,t+4.2);o.connect(g).connect(p);p.connect(out);p.connect(wet);o.start(t);o.stop(t+4.4)}
 const T2=V(),viewInv=new THREE.Matrix4();
 const note=(i,v,p)=>tone(freq(i),v,0,1.8,p);
-const chime=w=>[0,2,5].forEach((k,j)=>tone(freq(Math.min(w.i+k,16)),.13,j*.09,2,w.pos));
-function fanfare(){[0,2,3,5,7,8,10,12,15].forEach((k,j)=>tone(freq(k),.13,j*.13,3));for(let i=0;i<5;i++)setTimeout(()=>ring(center,wisps[i*3%HID].col,5),i*420)}
-
 /* ---------- text and buttons that float in VR ---------- */
 function label(w,h,scale){const c=document.createElement('canvas');c.width=w;c.height=h;const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w*scale,h*scale),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false}));m.g=c.getContext('2d');m.tx=tx;scene.add(m);return m}
 function write(m,lines){const g=m.g,W=g.canvas.width,H=g.canvas.height;g.clearRect(0,0,W,H);g.textAlign='center';g.textBaseline='middle';
   lines.forEach(([s,y,sz,col])=>{g.font=`600 ${sz}px Fredoka, sans-serif`;while(g.measureText(s).width>W-20&&sz>16)g.font=`600 ${--sz}px Fredoka, sans-serif`;g.lineWidth=8;g.lineJoin='round';g.strokeStyle='rgba(7,5,26,.85)';g.strokeText(s,W/2,y);g.fillStyle=col;g.fillText(s,W/2,y)});m.tx.needsUpdate=true}
 const board=label(1024,200,.0011);Object.assign(board,{w:1024,h:200,mw:1024*.0011,mh:200*.0011});board.visible=false;
-const BTN=[...SHAPES.map((s,i)=>({name:s.name,col:['#7df0d0','#ffc65c','#ff7a59','#ff9ec4'][i],go:()=>setShape(i)})),{name:'Color',col:'#eafaf4',go:nextColor},{name:'Start over',col:'#5fa8b5',go:reset}];
+const BTN=[...SHN.map((s,i)=>({name:s,col:['#ffffff','#4fe6e0','#ffc65c','#ff5a6e','#ff9ec4'][i],go:()=>setShape(i)})),{name:'Color',col:'#eafaf4',go:nextColor},{name:'Start over',col:'#5fa8b5',go:reset},{name:'Ride whale',col:'#3f7bff',whale:true,go:()=>ride(!riding)}];
 BTN.forEach(b=>{b.m=new THREE.Mesh(sph,new THREE.MeshStandardMaterial({color:b.col,emissive:b.col,emissiveIntensity:.35,roughness:.4}));b.m.scale.setScalar(.026);b.l=label(256,64,.0005);write(b.l,[[b.name,32,40,'#eafaf4']]);b.press=0;b.cool=0;b.m.visible=b.l.visible=false;scene.add(b.m)});
 function placeXR(){
   board.position.set(0,center.y+.62,center.z-.15);gauge.position.set(-.98,center.y+.02,center.z-.1);
-  BTN.forEach((b,i)=>{const a=(i-2.5)*.27;b.m.position.set(Math.sin(a)*.5,headY-.62,-Math.cos(a)*.5);b.l.position.copy(b.m.position);b.l.position.y-=.05;b.l.lookAt(0,headY,0)});
+  BTN.forEach((b,i)=>{const a=b.whale?0:(i-3)*.245;b.m.position.set(Math.sin(a)*.5,headY-.62,-Math.cos(a)*.5);b.l.position.copy(b.m.position);if(b.whale){b.m.position.set(.33,headY-.3,-.62);b.l.position.copy(b.m.position)}b.l.position.y-=b.whale?.062:.05;b.l.lookAt(0,headY,0)});
 }
 let msg='',msgT=0;
 function say(s,sec=5){if(s===msg&&msgT>0)return;msg=s;msgT=sec;refresh()}
-const STEPS=[['poke','point at anything to see what it is, then tap the trigger.'],['pull','hold both triggers and pull your hands apart to open the fractal.'],['dial','hold one trigger and turn your wrist right to zoom in, left to zoom out.'],['grab','hold a grip to pick the fractal up and move it.'],['twist','hold a trigger and move your hand to twist it into new shapes.'],['wring','hold both triggers and wring it like a wet towel.'],['fly','push the left stick to fly where you look.',0],['menu','press Y for the menu, then touch a bubble with your other hand.','turn your palm up toward your face, then touch a bubble with your other hand.'],['comp','press B for the computer.','touch the computer beside you.'],['ride','wake five wisps, then pick Ride whale in the menu.'],['fin','keep zooming in to reach the finish.']];
+const STEPS=[['poke','point at anything to see what it is, then tap the trigger.'],['pull','hold both triggers and pull your hands apart to open the fractal.'],['dial','hold one trigger and turn your wrist right to zoom in, left to zoom out.'],['grab','hold a grip to pick the fractal up and move it.'],['twist','zoom past 1D, then hold a trigger and move your hand. The pattern itself changes.'],['wring','hold both triggers and wring it like a wet towel.'],['fly','push the left stick to fly where you look.',0],['menu','press Y for the menu, then touch a bubble with your other hand.','turn your palm up toward your face, then touch a bubble with your other hand.'],['comp','press B for the computer.','touch the computer beside you.'],['ride','press the big blue button by the fractal to ride the whale.'],['fin','keep zooming in to reach the finish.']];
 const nextStep=()=>STEPS.find(q=>!did[q[0]]&&!(bare()&&q[2]===0));
 function tip(){
-  if(!awakeCount())return xrOn?'Touch a sleeping wisp to wake it. Point at anything to see what it does.':'Tap the sleepy wisps, the sky, the ground. Everything does something.';
-  if(xrOn){const q=nextStep();if(!q){if(!stepsDone){stepsDone=true;tagsOn=false;store.set('tags',false)}return done?'You know every move. It is all yours.':'Find and wake every wisp. Some are behind you.'}return`Try this (${STEPS.indexOf(q)+1} of ${STEPS.length}): ${wordy(bare()&&q[2]||q[1])}`}
-  return atEnd?'This is the finish. Tap the gem to go back.':!finished?'Pinch it open, or press Dive, to reach the finish.':done?'Twist it, dive in, or change the shape.':'Drag to turn it. Keep waking wisps.'}
+  if(!did.poke&&!did.zoom)return xrOn?'Point at anything to see what it does. Pull the fractal open with both hands.':'Tap the sky, the ground, anything. Pinch the fractal to zoom in.';
+  if(xrOn){const q=nextStep();if(!q){if(!stepsDone){stepsDone=true;tagsOn=false;store.set('tags',false)}return finished?'You know every move. It is all yours.':'Zoom in to reach the next dimension.'}return`Try this (${STEPS.indexOf(q)+1} of ${STEPS.length}): ${wordy(bare()&&q[2]||q[1])}`}
+  return atEnd?'This is the finish. Tap the gem to go back.':!finished?'Pinch it open, or press Dive, to reach the finish.':'Turn it, twist it, or change the shape.'}
 function depthText(){const depth_=depth-START_D;return dt_(depth_)}
 function dt_(depth){const e=depth*Math.log10(4);return e<3?`×${Math.round(Math.pow(10,e)).toLocaleString('en-US')}`:`×10^${Math.floor(e)}`}
 let lastText='';
-function refresh(){const n=3+awakeCount(),h=msgT>0?msg:tip(),z=depth>START_D+.05?`, zoomed ${depthText()}`:'';const all=n+h+z+xrOn;if(all===lastText)return;lastText=all;
-  store.set('awake',wisps.map(w=>+w.awake));store.set('did',did);store.set('pal',pal);
-  $('ride').hidden=awakeCount()<5;
-  $('count').textContent=`${n} of 17 awake${z}.`;$('hint').textContent=h;
-  if(xrOn)write(board,[[`${n} of 17 dimensions awake${z}`,60,50,'#ffc65c'],[h,136,46,'#eafaf4']])}
+function refresh(){const n=`${layerNow+1}D`,h=msgT>0?msg:tip(),z=depth>START_D+.05?`, zoomed ${depthText()}`:'';const all=n+h+z+xrOn;if(all===lastText)return;lastText=all;
+  store.set('did',did);store.set('pal',pal);
+  $('count').textContent=`You are in ${n}${z}.`;$('hint').textContent=h;
+  if(xrOn)write(board,[[`${DIMN[layerNow]}${z}`,60,50,'#ffc65c'],[h,136,46,'#eafaf4']])}
 
 /* ---------- actions ---------- */
 let pal=0;const cur=PAL[0].map(c=>new THREE.Color(...c)),want=cur.map(c=>c.clone());
 function nextColor(){setPal((pal+1)%PAL.length)}
 function setPal(i){pal=i;applyPal();tone(660,.06)}
 let queued=-1;
-function setShape(i){i=(i+SHAPES.length)%SHAPES.length;$('shape').textContent='Shape: '+SHAPES[i].name;
-  if(morph>0){queued=i;return}if(i===shape)return;next=i;setAttrs('b',bake(SHAPES[i]));morph=1e-4;tone(freq(i+5),.1);tone(freq(i+8),.08,.12)}
+function setShape(i){i=(i+SHN.length)%SHN.length;$('shape').textContent='Shape: '+SHN[i];
+  if(morph>0){queued=i;return}if(i===shape)return;next=i;morph=1e-4;tone(freq(i+5),.1);tone(freq(i+8),.08,.12)}
 const goalShape=()=>queued>=0?queued:morph>0?next:shape;
-function reset(){for(const k in seen)delete seen[k];store.set('found',seen);if(riding)ride(false);wipeRibbon();clearPics();amp.fill(1);driftK=1;flowWant=1;dawn=0;wx='clear';brush=false;dirty=true;stopVideo();stopRadio();goHome();for(const k in did)delete did[k];stepsDone=false;hands.forEach(h=>h.wh=null);wisps.forEach(w=>{w.by=null;w.awake=false;w.vel.set(0,0,0)});layout(xrOn);for(let i=0;i<D;i++)for(let k=0;k<D;k++)M[i][k]=+(i===k);gate.fill(0);heart.quaternion.identity();spin.set(0,.14,0);jumpTo(START_D);endless=false;deepest=START_D;finished=false;saveTrip();finale=0;done=false;diving=false;$('dive').setAttribute('aria-pressed',false);setShape(0);say('The wisps are asleep again.',3)}
+function reset(){for(const k in seen)delete seen[k];store.set('found',seen);if(riding)ride(false);wipeRibbon();clearPics();amp.fill(1);driftK=1;flowWant=1;dawn=0;wx='clear';brush=false;dirty=true;stopVideo();stopRadio();goHome();for(const k in did)delete did[k];stepsDone=false;layout(xrOn);heart.quaternion.identity();spin.set(0,.14,0);jumpTo(START_D);endless=false;deepest=START_D;finished=false;saveTrip();diving=false;$('dive').setAttribute('aria-pressed',false);setShape(0);say('Back to the beginning.',3)}
 
 /* ---------- VR hands and controllers ---------- */
 let xrOn=false,room=false;
@@ -363,7 +344,7 @@ const hands=[0,1].map(i=>{
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.0012,.0012,1,6).translate(0,.5,0).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({...GLOW,color:new THREE.Color(c).multiplyScalar(.5)}));beam.position.z=-.07;beam.visible=false;ray.add(beam);
   const h={i,sa:null,soft:null,wh:null,vel:V(),t0:0,right:false,over:null,ui:{m:null,moved:0},hit:{},ink:false,hold:null,ray,hand,wand,beam,on:false,trig:false,grip:false,tip:V(),last:V(),q:new THREE.Quaternion(),lq:new THREE.Quaternion(),speed:0,src:null,flick:false,was:{},near:null,aim:null};
   ray.addEventListener('connected',e=>{h.on=true;h.src=e.data;h.right=e.data.handedness==='right';h.ui.tick=()=>buzz(h,.3,20);h.fresh=true;wand.visible=!e.data.hand});
-  ray.addEventListener('disconnected',()=>{if(h.wh){h.wh.by=null;h.wh=null}h.sa=h.aim=null;h.on=h.trig=h.grip=false;h.src=null;wand.visible=false;h.tip.set(0,-9,0)});
+  ray.addEventListener('disconnected',()=>{h.sa=h.aim=null;h.on=h.trig=h.grip=false;h.src=null;wand.visible=false;h.tip.set(0,-9,0)});
   ray.addEventListener('selectstart',()=>{sound();if(h.over){h.uiRay=true;return}if(h.aim){h.aim.press(h);return}h.t0=rt;if(h.tvHit){h.vol=true;h.volA=0;return}h.soft=h.sa;h.turn=0;(h.p0??=V()).copy(h.tip);h.trig=true});
   ray.addEventListener('selectend',()=>{letGo(h)});
   ray.addEventListener('squeezestart',()=>h.grip=true);ray.addEventListener('squeezeend',()=>h.grip=false);
@@ -401,21 +382,21 @@ function xrInput(dt){
     {const gd=h.tip.distanceTo(core.position);if(!coreHere())h.arm=false;else if(gd>.3)h.arm=true;else if(gd<.15&&h.arm&&!h.over&&!h.trig&&!h.grip&&jumpReq===null){h.arm=false;coreTouch(h)}}
     if(menuK>.8&&h!==menuHand)for(const m of MENU)if(rt>m.cool&&h.tip.distanceTo(m.m.position)<.03)menuGo(m,h);
     // touch
-    let near=null;if(!h.over&&!riding)for(const w of wisps)if(h.tip.distanceTo(w.pos)<(w.awake?.045:.075))near=w;
-    if(near&&h.near!==near&&!(near.awake&&h.trig)&&!near.by){wake(near,h);found('wisp')}h.near=near;
+
     for(const b of BTN)if(b.m.visible&&rt>b.cool&&h.tip.distanceTo(b.m.position)<.045){b.cool=rt+1.2;b.press=1;buzz(h,.5,60);b.go()}
     // point
     h.aim=null;let best=.075;
     if(menuK>.8&&h!==menuHand&&!h.trig)for(const m of MENU){const a=dir.angleTo(U.copy(m.m.position).sub(org));if(a<best&&rt>m.cool){best=a;h.aim={pos:m.m.position,press:x=>menuGo(m,x)}}}
-    if(!h.trig&&!h.over&&!h.aim&&!riding&&h!==menuHand){for(const w of wisps)if(!w.awake&&comp.open<.5){const a=dir.angleTo(U.copy(w.pos).sub(org));if(a<best){best=a;h.aim={pos:w.pos,n:'A sleeping wisp',a:'Tap to wake it',press:x=>{wake(w,x);found('wisp')}}}}
+    if(riding&&!h.trig&&!h.aim){const b=BTN.find(b=>b.whale);if(dir.angleTo(U.copy(b.m.position).sub(org))<.14)h.aim={pos:b.m.position,n:'Get off',a:'Tap to step down',press:x=>{b.press=1;b.cool=rt+1.2;buzz(x,.5,60);b.go()}}}
+    if(!h.trig&&!h.over&&!h.aim&&!riding&&h!==menuHand){
       if(coreHere()&&h.tip.distanceTo(core.position)>.45&&dir.angleTo(U.copy(core.position).sub(org))<.12){best=.01;h.aim={pos:core.position,n:'The gem',a:'Tap to go back to the start',press:coreTouch}}
       if(comp.open<.1){const a=dir.angleTo(U.copy(comp.g.position).sub(org));if(a<.16){best=.01;h.aim={pos:comp.g.position,n:'The computer',a:'Tap to open it',press:openComp}}if(h.tip.distanceTo(comp.g.position)<.22)openComp()}
       for(const p of pics){U.copy(p.position).sub(org);const dd=U.length(),a=dir.angleTo(U);if(a<Math.max(best,Math.atan(p.r*.8/dd))){best=.02;h.aim={pos:p.position,n:'A picture',a:'Hold to carry it',press:x=>{x.hold={p,o:p.position.clone().sub(org.setFromMatrixPosition(x.ray.matrixWorld)).applyQuaternion(x.q.clone().invert()),r:x.q.clone().invert().multiply(p.quaternion)};buzz(x,.4,40)}}}}
-      for(const b of BTN)if(b.m.visible){const a=dir.angleTo(U.copy(b.m.position).sub(org));if(a<best){best=a;h.aim={pos:b.m.position,n:b.name,a:b.name==='Start over'?'Tap to put everything back to sleep':b.name==='Color'?'Tap for new colors':'Tap to change the shape',press:x=>{b.press=1;b.cool=rt+1.2;buzz(x,.5,60);b.go()}}}}}
-    if(!h.aim&&!h.trig&&!h.over&&!h.tvHit&&h!==menuHand&&!brush&&!comp.want){for(const w of wisps)if(w.awake&&!w.by&&w.pos.distanceTo(org)<2.6&&dir.angleTo(U.copy(w.pos).sub(org))<.07){h.aim={pos:w.pos,n:'A wisp',a:'Hold to carry it, let go to throw it',press:x=>{x.wh=w;w.by=x;wake(w,x);found('wisp')}};break}
+      for(const b of BTN)if(b.m.visible){const a=dir.angleTo(U.copy(b.m.position).sub(org));if(a<best){best=a;h.aim={pos:b.m.position,n:b.name,a:b.whale?'Tap to fly around on its back':b.name==='Start over'?'Tap to begin again':b.name==='Color'?'Tap for new colors':'Tap to change the shape',press:x=>{b.press=1;b.cool=rt+1.2;buzz(x,.5,60);b.go()}}}}}
+    if(!h.aim&&!h.trig&&!h.over&&!h.tvHit&&h!==menuHand&&!brush&&!comp.want){
       if(!h.aim&&settled&&!riding){const m=gauge,q=rayHit(gauge,org,dir,h.go??={});if(q){const i=clamp(Math.floor((q.y-20)/640*17),0,16),ok=deepest>=layerDepth(i)-.01;h.aim={pos:sP.set((q.x/360-.5)*m.mw,(.5-q.y/800)*m.mh,.004).applyMatrix4(m.matrixWorld).clone(),n:NAMES[i],a:ok?'Tap to jump there':'Zoom down to it first',press(){if(ok){setDive(false);jumpTo(layerDepth(i)+(i?.2:0))}else say('Zoom down to it first. Then you can jump back any time.',4)}}}
         else if(rayHit(board,org,dir,h.go))h.aim={pos:board.position,n:'Tip board',a:'Tap for the next tip',press(){const q=nextStep();if(q)did[q[0]]=true;msgT=0;lastText=''}}}}
-    h.sa=!h.trig&&!h.aim&&!h.over&&!h.tvHit&&!h.wh&&h!==menuHand&&!brush&&!comp.want?softAim(org,dir):h.trig?h.sa:null;
+    h.sa=!h.trig&&!h.aim&&!h.over&&!h.tvHit&&h!==menuHand&&!brush&&!comp.want?softAim(org,dir):h.trig?h.sa:null;
     h.beam.visible=!!h.aim;if(h.aim)h.beam.scale.z=Math.max(.01,h.aim.pos.distanceTo(org)-.11);
     // sticks and buttons
     const gp=h.src?.gamepad;if(gp&&!h.src.hand){const x=gp.axes[2]||0,y=gp.axes[3]||0,hit=(b,f)=>{const p=!!gp.buttons[b]?.pressed;if(p&&!h.was[b])f();h.was[b]=p};
@@ -432,7 +413,7 @@ function xrInput(dt){
   if(both){a.pulled=b.pulled=true;if(diving)setDive(false);pullOpen(a,b,dt);
     const u=U.copy(b.last).sub(a.last).normalize(),v=T.copy(b.tip).sub(a.tip).normalize();dq.setFromUnitVectors(u,v);heart.quaternion.premultiply(dq)}
   else for(const h of hands)if(h.on&&!h.hold){
-    if(h.grip){glide=0;dq.copy(h.q).multiply(h.lq.invert());carry(U.copy(h.tip).sub(h.last),h.tip,dq);{const an=2*Math.acos(clamp(Math.abs(dq.w),0,1));if(an>1e-5){const sg=dq.w<0?-1:1;U.set(dq.x*sg,dq.y*sg,dq.z*sg).normalize();dq.setFromAxisAngle(U,an*1.8)}}heart.quaternion.premultiply(dq);did.grab=true;const an=2*Math.acos(clamp(Math.abs(dq.w),0,1));spin.set(dq.x,dq.y,dq.z).multiplyScalar(dq.w<0?-1:1);if(an>1e-4)spin.setLength(Math.min(2,an/dt));holding=true}
+    if(h.grip){glide=0;dq.copy(h.q).multiply(h.lq.invert());carry(U.copy(h.tip).sub(h.last),h.tip,dq);{const an=2*Math.acos(clamp(Math.abs(dq.w),0,1));if(an>1e-5){const sg=dq.w<0?-1:1;U.set(dq.x*sg,dq.y*sg,dq.z*sg).normalize();dq.setFromAxisAngle(U,an*1.8);if(layerNow)turnAll(T2.copy(U).multiplyScalar(an*.45))}}heart.quaternion.premultiply(dq);did.grab=true;const an=2*Math.acos(clamp(Math.abs(dq.w),0,1));spin.set(dq.x,dq.y,dq.z).multiplyScalar(dq.w<0?-1:1);if(an>1e-4)spin.setLength(Math.min(2,an/dt));holding=true}
     else if(h.trig&&!brush){twist(U.copy(h.tip).sub(h.last).multiplyScalar(4));wristTwist(h,dt)}}
   for(const h of hands){if(!h.on||!h.trig||both||brush)h.dialOn=false;if(h.vol)volTurn(h)}dialStep();
   menuStep(dt)
@@ -440,8 +421,8 @@ function xrInput(dt){
 async function enter(mode,btn){
   sound();btn.disabled=true;
   try{const s=await navigator.xr.requestSession(mode,{optionalFeatures:['local-floor','hand-tracking']});
-    s.addEventListener('end',()=>{xrOn=false;gauge.visible=false;riding=false;rideReq=null;fadeA=0;baseSpace=null;tunnel.visible=false;tagL.forEach(m=>m.visible=false);menuPin=null;stopVideo();room=false;menuK=0;menuHand=null;MENU.forEach(m=>m.m.visible=m.l.visible=false);hands.forEach(h=>{h.dot.visible=false;h.hold=null;h.wh=null;wisps.forEach(w=>w.by=null);hoverL.forEach(m=>m.visible=false);h.vol=h.dialOn=false;h.dialG.visible=false;h.uiRay=h.touch=false;h.ui.m=null});closeComp();comp.open=0;$('ride').textContent='Ride the whale';board.visible=false;BTN.forEach(b=>b.m.visible=b.l.visible=false);sky.visible=floor.visible=land.visible=true;R.setClearAlpha(1);mJoint.visible=false;hands.forEach(h=>h.trig=h.grip=false);count=60000;resize();lastText='';refresh()});
-    if(riding){riding=false;resize()}closeComp();comp.open=0;stopVideo();me.p.set(0,0,0);me.yaw=0;menuPin=null;await R.xr.setSession(s);xrOn=true;baseSpace=null;room=mode==='immersive-ar';warm=0;slow=0;count=24000;
+    s.addEventListener('end',()=>{xrOn=false;gauge.visible=false;riding=false;rideReq=null;fadeA=0;baseSpace=null;tunnel.visible=false;tagL.forEach(m=>m.visible=false);menuPin=null;stopVideo();room=false;menuK=0;menuHand=null;MENU.forEach(m=>m.m.visible=m.l.visible=false);hands.forEach(h=>{h.dot.visible=false;h.hold=null;hoverL.forEach(m=>m.visible=false);h.vol=h.dialOn=false;h.dialG.visible=false;h.uiRay=h.touch=false;h.ui.m=null});closeComp();comp.open=0;$('ride').textContent='Ride the whale';board.visible=false;BTN.forEach(b=>b.m.visible=b.l.visible=false);sky.visible=floor.visible=land.visible=true;R.setClearAlpha(1);mJoint.visible=false;hands.forEach(h=>h.trig=h.grip=false);count=60000;resize();lastText='';refresh()});
+    if(riding){riding=false;resize()}closeComp();comp.open=0;stopVideo();me.p.set(0,0,0);me.yaw=0;menuPin=null;await R.xr.setSession(s);xrOn=true;baseSpace=null;room=mode==='immersive-ar';warm=0;slow=0;count=30000;
     if(mode==='immersive-ar'){sky.visible=floor.visible=land.visible=false;R.setClearAlpha(0)}
   }catch(e){note2("VR didn't start: "+(e.message||e.name)+'.')}
   btn.disabled=false;
@@ -458,7 +439,7 @@ const note2=s=>{$('vrnote').textContent=s;$('vrnote').hidden=false};
 /* ---------- phone and computer controls ---------- */
 const mouse={m:null,moved:0},mh={},mo=V(),md=V();
 const camRay=e=>{const q=canvas.getBoundingClientRect();return md.set((e.clientX-q.left)/q.width*2-1,1-(e.clientY-q.top)/q.height*2,.5).unproject(cam).sub(cam.position).normalize()};
-canvas.addEventListener('pointermove',e=>{const b=$('tag');if(e.pointerType!=='mouse'||e.buttons||comp.want||xrOn){b.hidden=true;return}const d=camRay(e);let n='',a='';const w=wisps.find(w=>near(cam.position,d,w.pos,.07));if(!riding&&rayHit(scr,cam.position,d,mh)){n='The computer';a='Click to open it'}else if(coreHere()&&near(cam.position,d,core.position,.15)){n='The gem';a='Click to go back to the start'}else if(w){n=w.awake?'A wisp':'A sleeping wisp';a=w.awake?'Click and it sings':'Click to wake it'}else{const q=softAim(cam.position,d);if(q){n=q.n;a=q.a.replace(/^Tap/,'Click')}}b.hidden=!n;if(n){b.firstElementChild.textContent=n;b.lastElementChild.textContent=a;b.style.transform=`translate(${Math.min(e.clientX+16,innerWidth-250)}px,${Math.min(e.clientY+18,innerHeight-70)}px)`}});
+canvas.addEventListener('pointermove',e=>{const b=$('tag');if(e.pointerType!=='mouse'||e.buttons||comp.want||xrOn){b.hidden=true;return}const d=camRay(e);let n='',a='';if(!riding&&rayHit(scr,cam.position,d,mh)){n='The computer';a='Click to open it'}else if(coreHere()&&near(cam.position,d,core.position,.15)){n='The gem';a='Click to go back to the start'}else{const q=softAim(cam.position,d);if(q){n=q.n;a=q.a.replace(/^Tap/,'Click')}}b.hidden=!n;if(n){b.firstElementChild.textContent=n;b.lastElementChild.textContent=a;b.style.transform=`translate(${Math.min(e.clientX+16,innerWidth-250)}px,${Math.min(e.clientY+18,innerHeight-70)}px)`}});
 canvas.addEventListener('pointerdown',()=>{$('tag').hidden=true});
 canvas.addEventListener('pointerleave',()=>{$('tag').hidden=true});
 function mouseHit(e){const q=canvas.getBoundingClientRect();md.set((e.clientX-q.left)/q.width*2-1,1-(e.clientY-q.top)/q.height*2,.5).unproject(cam).sub(cam.position).normalize();mo.copy(cam.position);return rayHit(kbd,mo,md,mh)||rayHit(scr,mo,md,mh)}
@@ -466,7 +447,7 @@ addEventListener('keydown',e=>{if(!comp.want||e.ctrlKey||e.metaKey||e.altKey)ret
 const spin=V(0,.14,0);let holding=false,twisting=false,pin=0,moved=0;const ptr=new Map();
 $('shape').onclick=()=>{sound();setShape(goalShape()+1)};
 $('comp').onclick=()=>{sound();comp.want?closeComp():openComp()};$('ride').onclick=()=>{sound();ride(!riding)};$('reset').onclick=()=>{sound();reset()};
-$('twist').onclick=()=>{sound();twisting=!twisting;$('twist').setAttribute('aria-pressed',twisting);if(twisting)say(awakeCount()?'Now drag to twist through the hidden dimensions.':'Wake a wisp first, then drag to twist.',5)};
+$('twist').onclick=()=>{sound();twisting=!twisting;$('twist').setAttribute('aria-pressed',twisting);if(twisting)say('Now drag to twist the pattern into a new one.',5)};
 $('dive').onclick=()=>{sound();setDive(!diving)};
 canvas.addEventListener('pointerdown',e=>{sound();try{canvas.setPointerCapture(e.pointerId)}catch{}if(comp.want){const q=mouseHit(e);if(q&&!mouse.m){mouse.id=e.pointerId;press(mouse,q.m,q.x,q.y)}return}ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===1)moved=0;pin=0;glide=0});
 canvas.addEventListener('pointermove',e=>{if(mouse.m){if(e.pointerId===mouse.id){const q=mouseHit(e);if(q&&q.m===mouse.m)drag(mouse,q.x,q.y)}return}const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];p[0]=e.clientX;p[1]=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
@@ -474,10 +455,9 @@ canvas.addEventListener('pointermove',e=>{if(mouse.m){if(e.pointerId===mouse.id)
   if(moved<8)return;
   if(riding){lookY+=dx*.004;lookP=clamp(lookP+dy*.004,-1,1);return}
   if(twisting||e.shiftKey)twist(U.set(dx,-dy,(dx+dy)*.5).multiplyScalar(.006));
-  else{spin.set(dy*.35,dx*.35,0);heart.quaternion.premultiply(dq.setFromEuler(new THREE.Euler(dy*.007,dx*.007,0)))}});
+  else{if(layerNow)turnAll(T2.set(dy*.0022,dx*.0022,(dx-dy)*.0012));spin.set(dy*.35,dx*.35,0);heart.quaternion.premultiply(dq.setFromEuler(new THREE.Euler(dy*.007,dx*.007,0)))}});
 const up=e=>{if(mouse.m){if(e.pointerId===mouse.id){if(e.type==='pointerup')lift(mouse);else mouse.m=null}return}const p=ptr.get(e.pointerId);ptr.delete(e.pointerId);pin=0;if(e.type==='pointerup'&&p&&moved<8&&!ptr.size){
-  const r=canvas.getBoundingClientRect();if(!riding){const q=mouseHit(e);if(q&&q.m===scr){openComp();return}}if(coreHere()){U.copy(core.position).project(cam);if(Math.hypot((U.x+1)/2*innerWidth-e.clientX,(1-U.y)/2*innerHeight-e.clientY)<80){coreTouch();return}}let best=46,hit=null;for(const w of wisps){U.copy(w.pos).project(cam);const d=Math.hypot((U.x+1)/2*r.width-e.clientX,(1-U.y)/2*r.height-e.clientY);if(d<best){best=d;hit=w}}
-  if(hit){wake(hit);found('wisp')}else{const a=softAim(cam.position,camRay(e));if(a){a.press();did.poke=true}}}};
+  const r=canvas.getBoundingClientRect();if(!riding){const q=mouseHit(e);if(q&&q.m===scr){openComp();return}}if(coreHere()){U.copy(core.position).project(cam);if(Math.hypot((U.x+1)/2*innerWidth-e.clientX,(1-U.y)/2*innerHeight-e.clientY)<80){coreTouch();return}}{const a=softAim(cam.position,camRay(e));if(a){a.press();did.poke=true}}}};
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(comp.want){scrollBy(e.deltaY);return}zoom(clamp(-e.deltaY*.0009,-.15,.15))},{passive:false});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();say('The graphics stopped. Reload the page to try again.',99)});
@@ -489,7 +469,8 @@ addEventListener('resize',resize);
    copies. It has 17 levels, a first copy (the start) and a last copy (the finish), with a gem inside it. */
 const LOG4=Math.log10(4),SIZE0=Math.log10(8.8e26),SIZE1=Math.log10(1.6e-35); // observable universe down to the Planck length, in meters
 const START_D=.3,SPAN=(SIZE0-SIZE1)/LOG4,END_D=START_D+SPAN,LEVELS=17;
-const NAMES=['The whole universe','Families of galaxies','Inside a galaxy','Between the stars','The solar system','Earth and the Moon','Cities from high above','Blue whale size','Ladybug size','Germs','A few atoms wide','Deep inside an atom','Smaller than a proton','Past every microscope','Nobody has looked here','Space may get bumpy','The last layer'];
+const DIMN=['1D: a line','2D: a flat world','3D: our kind of space','4D: one more direction',...Array.from({length:13},(_,i)=>`${i+5}D`)],NAMES=DIMN;
+const DIMSAY=['Only back and forth. Everything sits on one line.','Flat as paper. Turn it sideways and it almost vanishes.','Now there is depth, like the world we live in.','A 4D cube has 16 corners. You are seeing its shadow.',...Array.from({length:13},(_,i)=>`A ${i+5}D cube has ${(2**(i+5)).toLocaleString('en-US')} corners.`)]
 function sizeText(d){if(d>END_D+.01)return'smaller than physics can describe';const e=SIZE0-(d-START_D)*LOG4,n=(v,u)=>(v>=100?Math.round(v).toLocaleString('en-US'):v>=10?v.toFixed(0):v.toFixed(1))+' '+u,m=Math.pow(10,e),ly=9.461e15;
   if(m>=ly*1e9)return n(m/ly/1e9,'billion light-years');if(m>=ly*1e6)return n(m/ly/1e6,'million light-years');if(m>=ly*.1)return n(m/ly,'light-years');if(m>=1.609e12)return n(m/1.609e12,'billion miles');if(m>=1.609e9)return n(m/1.609e9,'million miles');if(m>=1609)return n(m/1609,'miles');if(m>=.3048)return n(m/.3048,'feet');if(m>=.0254)return n(m/.0254,'inches');
   if(m>=1e-3)return n(m*1e3,'millimeters');if(m>=1e-6)return n(m*1e6,'microns');if(m>=1e-10)return n(m*1e9,'nanometers');return`10^${Math.round(e)} meters`}
@@ -512,12 +493,12 @@ const core=new THREE.Group();scene.add(core);
 {const o=new THREE.OctahedronGeometry(1);core.add(new THREE.Mesh(o,new THREE.MeshStandardMaterial({color:0xffc65c,emissive:0xff9a3c,emissiveIntensity:.35,roughness:.25,flatShading:true,transparent:true,opacity:.92})));
  core.add(new THREE.LineSegments(new THREE.EdgesGeometry(o),new THREE.LineBasicMaterial({color:0xfff3cf})));core.scale.setScalar(.001);core.visible=false;core.hop=0}
 let endT=0;const coreHere=()=>core.visible&&atEnd&&endT>2.5;
-function coreTouch(h){if(!coreHere())return false;core.hop=1;buzz(h,.8,150);chime(wisps[3]);say('Back to the start!',4);jumpTo(START_D);return true}
+function coreTouch(h){if(!coreHere())return false;core.hop=1;buzz(h,.8,150);fanfareSmall();say('Back to the start!',4);jumpTo(START_D);return true}
 function journeyStep(dt){
   if(diving&&jumpReq===null){push=lerp(push,.6,1-Math.exp(-dt*1.2));zoom(push*dt);if(!endless&&depth>=END_D-1e-6){diving=false;$('dive').setAttribute('aria-pressed',false)}}else if(!diving)push=0;
   if(!pulling&&glide){zoom(glide*dt);glide*=Math.exp(-dt*1.5);if(Math.abs(glide)<.01||depth<=START_D)glide=0}pulling=false;
   if(depth>START_D+.1&&!atEnd)tripT+=dt;else if(depth<=START_D+.1)tripT=0;
-  const l=layerOf(depth);if(l!==layerNow){const down=l>layerNow;layerNow=l;if(jumpReq===null){const n=down?l%10:9-l%10;tone(freq(n),.08,0,2);tone(freq(n+2),.06,.1,2)}applyPal();say(`Layer ${l+1}: ${NAMES[l]}`,4);for(const h of hands)buzz(h,.3,60)}
+  const l=layerOf(depth);if(l!==layerNow){const down=l>layerNow;layerNow=l;if(jumpReq===null){const n=down?l%10:9-l%10;tone(freq(n),.08,0,2);tone(freq(n+2),.06,.1,2)}applyPal();say(`${NAMES[l].includes(':')?NAMES[l]+'.':'You are in '+NAMES[l]+'.'} ${DIMSAY[l]}`,7);for(const h of hands)buzz(h,.3,60)}
   if(depth>deepest)deepest=depth;
   const end=!endless&&depth>=END_D-.02;if(end&&!atEnd){atEnd=true;finished=did.fin=true;fanfareSmall();const t=Math.round(tripT);say(`You made it to the finish! ${t>=60?Math.floor(t/60)+' min ':''}${t%60} sec. Touch the gem to go back.`,14);saveTrip()}else if(!end&&depth<END_D-.4)atEnd=false;
   core.visible=!endless&&depth>END_D-3.2;if(core.visible){core.hop=Math.max(0,core.hop-dt);const s=.1*Math.pow(4,clamp(depth-END_D,-4,0))*(1+.05*Math.sin(now*2)+.4*Math.sin(core.hop*Math.PI));core.scale.set(s*.8,s*1.15,s*.8);core.position.copy(center).add(held);core.rotation.y=now*.5}
@@ -527,13 +508,13 @@ function saveTrip(){store.set('deepest',deepest);store.set('finished',finished);
 /* the depth gauge */
 const gauge=label(360,800,.00092);gauge.visible=false;Object.assign(gauge,{w:360,h:800,mw:360*.00092,mh:800*.00092});let gKey='';
 function gaugeStep(){const k=[Math.round(frac(depth)*340),Math.round(frac(deepest)*340),sizeText(depth),endless].join();if(k===gKey)return;gKey=k;const p=clamp(frac(depth),0,1);
-  $('fill').style.height=p*100+'%';$('gauge').setAttribute('aria-valuenow',Math.round(p*100));$('where').textContent=`${sizeText(depth)} wide`;$('lname').textContent=`Layer ${layerNow+1} of 17: ${NAMES[layerNow]}`;
+  $('fill').style.height=p*100+'%';$('gauge').setAttribute('aria-valuenow',Math.round(p*100));$('where').textContent=`${sizeText(depth)} wide`;$('lname').textContent=`Layer ${layerNow+1} of 17, ${NAMES[layerNow]}`;
   if(!xrOn)return;const g=gauge.g;g.clearRect(0,0,360,800);rr(g,40,20,26,640,13,'rgba(42,26,102,.95)');const y=i=>20+640*i/17;rr(g,40,20,26,Math.max(26,640*p),13,GOLD);rr(g,34,20+640*clamp(frac(deepest),0,1)-3,38,6,3,MINT);
   g.textBaseline='middle';g.textAlign='left';for(let i=0;i<17;i++){const on=i===layerNow;g.font=FNT(on?30:22,on?600:400);g.fillStyle=on?GOLD:i<frac(deepest)*17?INK:'#8f82c9';g.lineWidth=5;g.strokeStyle='rgba(7,5,26,.8)';const s=NAMES[i];g.strokeText(s,86,y(i)+19,268);g.fillText(s,86,y(i)+19,268)}
   g.font=FNT(28,600);g.fillStyle=INK;g.strokeText('Finish',86,686);g.fillText('Finish',86,686);g.fillStyle=MINT;g.strokeText(sizeText(depth)+' wide',30,740,324);g.fillText(sizeText(depth)+' wide',30,740,324);gauge.tx.needsUpdate=true}
 
 /* ---------- everything answers: point at a thing, see its name, tap to try it ---------- */
-const THINGS=[['fractal','The fractal','Pull it open and look inside'],['wisp','A wisp','Tap to wake it, hold and throw it'],['coral','Singing coral','Tap it and it grows and sings'],['sky','The sky','Tap it for a shooting star'],['floor','The sea of light','Tap it to send out a wave'],['galaxy','The galaxy','Tap it to spin it'],['whale','The light whale','Wake five wisps, then tap it'],['ride','Whale ride','Pick Ride whale in the menu'],['comp','The computer','Tap it to open it'],['brush','Light brush','Draw in the air'],['pic','Pictures','Pull one out of the internet, then carry it'],['gem','The gem','It waits at the finish']];
+const THINGS=[['fractal','The fractal','Pull it open and look inside'],['coral','Singing coral','Tap it and it grows and sings'],['sky','The sky','Tap it for a shooting star'],['floor','The sea of light','Tap it to send out a wave'],['galaxy','The galaxy','Tap it to spin it'],['whale','The light whale','Tap it: it sings and rolls'],['ride','Whale ride','Press the big blue button'],['comp','The computer','Tap it to open it'],['brush','Light brush','Draw in the air'],['pic','Pictures','Pull one out of the internet, then carry it'],['gem','The gem','It waits at the finish']];
 const seen=Object.assign({},store.get('found',{})),foundN=()=>THINGS.filter(t=>seen[t[0]]).length;
 function found(k){if(seen[k])return;seen[k]=1;store.set('found',seen);const t=THINGS.find(t=>t[0]===k);say(`You found: ${t[1]}! ${foundN()} of ${THINGS.length}`,4);dirty=true}
 const sP=V(),sQ=V();let tapB=0;
@@ -561,14 +542,13 @@ function softStep(dt){tapB=Math.max(0,tapB-dt*1.5);whaleR=Math.max(0,whaleR-dt/2
 let whaleR=0;
 /* the name tag that floats over your hand */
 const hoverL=[0,1].map(()=>{const m=label(620,130,.0006);m.visible=false;m.key='';m.t=0;return m});
-function tagHover(dt){hands.forEach((h,i)=>{const m=hoverL[i],a=xrOn&&h.on&&!h.trig&&!h.grip&&!h.hold&&!h.wh&&!h.over&&!brush&&menuK<.05&&h.speed<1?h.aim||h.sa:null,n=a?.n;const show=n&&!((a.k==='sky'||a.k==='floor')&&seen[a.k]);if(!show){m.visible=false;m.t=0;return}
+function tagHover(dt){hands.forEach((h,i)=>{const m=hoverL[i],a=xrOn&&h.on&&!h.trig&&!h.grip&&!h.hold&&!h.over&&!brush&&menuK<.05&&h.speed<1?h.aim||h.sa:null,n=a?.n;const show=n&&!((a.k==='sky'||a.k==='floor')&&seen[a.k]);if(!show){m.visible=false;m.t=0;return}
   m.t+=dt;if(m.key!==n+a.a){m.key=n+a.a;m.t=0;write(m,[[n,38,46,GOLD],[wordy(a.a||''),94,38,INK]])}m.visible=m.t>.12;U.set(0,0,-1).applyQuaternion(h.q);m.position.copy(h.tip).addScaledVector(U,.34);m.position.y+=.05;m.quaternion.setFromRotationMatrix(cam.matrixWorld)})}
 /* words that match what is in your hands: controllers or bare hands */
 const bare=()=>xrOn&&hands.some(h=>h.on&&h.src?.hand);
 const wordy=s=>bare()?s.replace(/both triggers/g,'a pinch in both hands').replace(/(one|a|the) trigger/g,'a pinch').replace(/a grip/g,'a fist').replace(/^Tap/,'Pinch'):s;
 /* letting go: a quick tap tries the thing you pointed at, a longer hold was a zoom or twist */
-function letGo(h){if(h.wh){h.wh.by=null;h.wh.vel.copy(h.vel).multiplyScalar(1.5).clampLength(0,5);h.wh.free=1.1;h.wh=null}
-  if(h.vol&&rt-h.t0<.35&&Math.abs(h.volA)<.15&&tv.v)tv.v.paused?tv.v.play():tv.v.pause();
+function letGo(h){  if(h.vol&&rt-h.t0<.35&&Math.abs(h.volA)<.15&&tv.v)tv.v.paused?tv.v.play():tv.v.pause();
   if(h.trig&&h.soft&&rt-h.t0<.35&&!h.pulled&&Math.abs(h.turn||0)<.22&&h.tip.distanceTo(h.p0)<.06){h.soft.press(h);buzz(h,.4,50);did.poke=true}
   h.soft=null;h.trig=h.uiRay=h.ink=h.vol=h.pulled=false;h.hold=null}
 
@@ -794,7 +774,7 @@ const fanfareSmall=()=>[0,2,4,7].forEach((k,j)=>tone(freq(k+3),.1,j*.09,2));
 /* music: an 8-step loop */
 const mu={on:false,g:[...Array(6)].map((_,r)=>[...Array(16)].map((_,c)=>+((r*5+c*3)%16===0))),bpm:104,step:0,at:0,shown:-1};
 function musicStep(){if(!mu.on||!AC||AC.state!=='running')return;const d=60/mu.bpm/2;if(mu.at<AC.currentTime-.3)mu.at=AC.currentTime+.05;
-  while(mu.at<AC.currentTime+.12){for(let r=0;r<6;r++)if(mu.g[r][mu.step]){tone(freq(9-r),.09,Math.max(0,mu.at-AC.currentTime),.9);const w=wisps[(r*2+mu.step)%HID];w.hop=1}mu.at+=d;mu.step=(mu.step+1)%16}
+  while(mu.at<AC.currentTime+.12){for(let r=0;r<6;r++)if(mu.g[r][mu.step]){tone(freq(9-r),.09,Math.max(0,mu.at-AC.currentTime),.9);land.trees[(r*2+mu.step)%land.trees.length].pulse=.6}mu.at+=d;mu.step=(mu.step+1)%16}
   if(mu.shown!==mu.step){mu.shown=mu.step;if(comp.want&&os.app==='music')dirty=true}}
 
 /* fractal lab */
@@ -802,7 +782,7 @@ const amp=new Float32Array(D).fill(1);let flow=1,flowWant=1,driftK=1;
 
 function drawScreen(){
   regs=[];X.fillStyle=BG;X.fillRect(0,0,SW,SH);const a=os.app,S0=()=>os.scroll;
-  if(a==='home'){rr(X,0,0,SW,92,0,'#1b1150');txt('Wisp computer',SW/2,48,36,INK,600,'center');btn(SW-150,14,130,64,'Close',()=>closeComp(),{c:HOT,t:'#2a0a02'});if(rad.now)btn(20,14,300,64,'Stop radio',stopRadio);
+  if(a==='home'){rr(X,0,0,SW,92,0,'#1b1150');txt('Space computer',SW/2,48,36,INK,600,'center');btn(SW-150,14,130,64,'Close',()=>closeComp(),{c:HOT,t:'#2a0a02'});if(rad.now)btn(20,14,300,64,'Stop radio',stopRadio);
     APPS.forEach(([id,n,c],i)=>{const x=50+(i%4)*300,y=118+(i/4|0)*224;rr(X,x,y,280,206,32,c);X.lineWidth=9;X.lineCap=X.lineJoin='round';X.strokeStyle='#06232b';ICON[id](x+140,y+82);txt(n,x+140,y+170,34,'#06232b',600,'center');regs.push({x,y,w:280,h:206,fn:()=>openApp(id)})})}
   if(a==='web'){
     const body=164,vh=SH-body;let y=body-os.scroll+20;X.save();X.beginPath();X.rect(0,body,SW,vh);X.clip();zone(0,body,SW,vh,'scroll');
@@ -830,8 +810,8 @@ function drawScreen(){
   if(a==='radio'){bar('Radio');GENRE.forEach(([n],i)=>btn(60+(i%4)*292,112+(i>>2)*82,280,70,n,()=>tune(i),rad.g===i?{c:MINT,t:'#06232b'}:{}));if(rad.busy)txt('Finding stations…',SW/2,440,38,DIM,600,'center');else if(rad.err)txt(rad.err,SW/2,440,34,GOLD,600,'center');else if(!rad.list.length)txt('Pick a kind of music to hear live stations.',SW/2,440,36,DIM,400,'center');
     rad.list.forEach((s,i)=>{const x=60+(i%2)*584,y=290+(i>>1)*82,p=rad.now?.u===s.u;btn(x,y,572,70,s.n+(s.c?'  ·  '+s.c:''),()=>p?stopRadio():playRadio(s),{z:26,...(p?{c:GOLD,t:'#06232b'}:{})})});if(rad.now){txt(fit((rad.a&&rad.a.readyState>2?'Playing: ':'Tuning in: ')+rad.now.n,860,30,600),60,748,30,GOLD,600);btn(960,712,260,72,'Stop',stopRadio,{c:HOT,t:'#2a0a02'})}}
   if(a==='notes'){bar('Notes');rr(X,60,112,1160,560,20,'#ffe9b0');const ls=note1.split('\n').flatMap(p=>lineWrap(p||' ',1090,36,400).concat(p?[]:['']));const v=ls.slice(-12);v.forEach((l,i)=>txt(l,90,146+i*44,36,'#06232b'));const last=v[v.length-1]||'';X.font=FNT(36);X.fillStyle=HOT;X.fillRect(92+X.measureText(last+(note1.endsWith(' ')&&last?' ':'')).width,126+Math.max(0,v.length-1)*44,4,40);if(!note1)txt('Type a note. It is kept on this device.',90,146,36,'#8a7440');btn(60,694,440,80,'Hang it in the air',()=>{hangNote();closeComp()},{c:HOT,t:'#2a0a02',z:34});btn(520,694,220,80,'Clear',()=>{note1='';store.set('note','')})}
-  if(a==='trip'){bar('Journey');txt(`You are ${sizeText(depth)} wide in`,60,128,30,DIM);txt(fit(`Layer ${layerNow+1}: ${NAMES[layerNow]}`,760,38,600),60,172,38,GOLD,600);txt(finished?'Finished':'Tap a layer you have reached to jump there.',1220,128,26,finished?MINT:DIM,600,'right');
-    NAMES.forEach((l,i)=>{const x=60+(i%3)*394,y=212+(i/3|0)*76,ok=deepest>=layerDepth(i)-.01;btn(x,y,374,66,`${i+1}. ${l}`,()=>{if(ok){setDive(false);jumpTo(layerDepth(i)+(i?.2:0));closeComp()}else say('Dive down to it first. Then you can jump back any time.',4)},{z:25,...(i===layerNow?{c:GOLD,t:'#06232b'}:ok?{}:{t:'#7668b8'})})});
+  if(a==='trip'){bar('Journey');txt(`You are ${sizeText(depth)} wide in`,60,128,30,DIM);txt(fit(`Layer ${layerNow+1}, ${NAMES[layerNow]}`,760,38,600),60,172,38,GOLD,600);txt(finished?'Finished':'Tap a layer you have reached to jump there.',1220,128,26,finished?MINT:DIM,600,'right');
+    NAMES.forEach((l,i)=>{const x=60+(i%3)*394,y=212+(i/3|0)*76,ok=deepest>=layerDepth(i)-.01;btn(x,y,374,66,l,()=>{if(ok){setDive(false);jumpTo(layerDepth(i)+(i?.2:0));closeComp()}else say('Dive down to it first. Then you can jump back any time.',4)},{z:25,...(i===layerNow?{c:GOLD,t:'#06232b'}:ok?{}:{t:'#7668b8'})})});
     btn(60,690,270,82,'Start',()=>{setDive(false);jumpTo(START_D);closeComp()});btn(346,690,330,82,diving?'Stop diving':'Auto dive',()=>{const v=!diving;setDive(v);if(v)closeComp()},{c:HOT,t:'#2a0a02',z:34});btn(692,690,250,82,'Finish',()=>{if(finished){setDive(false);jumpTo(END_D-3);closeComp()}else say('You have to reach the finish once first!',4)},finished?{}:{t:'#7668b8'});
     btn(958,690,262,82,endless?'Endless: on':'Endless: off',()=>{if(!finished){say('Reach the finish once to unlock endless.',4);return}endless=!endless;if(!endless&&depth>END_D)depth=END_D-.5;saveTrip()},endless?{c:MINT,t:'#06232b'}:finished?{}:{t:'#7668b8'})}
   if(a==='find'){bar('Explore');txt(`You have found ${foundN()} of ${THINGS.length} things`,60,134,38,GOLD,600);THINGS.forEach(([k,n,h],i)=>{const x=60+(i%2)*590,y=176+(i>>1)*98,on=seen[k];rr(X,x,y,570,86,18,on?'#1d5a4c':CARD);X.lineWidth=6;X.strokeStyle=on?MINT:'#7668b8';X.beginPath();if(on){X.moveTo(x+26,y+44);X.lineTo(x+40,y+58);X.lineTo(x+64,y+28)}else X.arc(x+45,y+43,17,0,TAU);X.stroke();txt(n,x+88,y+28,29,on?MINT:INK,600);txt(fit(h,465,24),x+88,y+61,24)})}
@@ -847,15 +827,15 @@ function drawScreen(){
   if(a==='paint'){bar('Paint');zone(0,92,SW,598,'paint');X.lineCap=X.lineJoin='round';X.lineWidth=12;for(const s of pn.s){X.strokeStyle=s.c;X.beginPath();s.p.forEach((p,i)=>i?X.lineTo(...p):X.moveTo(...p));if(s.p.length===1)X.lineTo(s.p[0][0]+.1,s.p[0][1]);X.stroke()}
     if(!pn.s.length)txt('Draw something here',SW/2,390,44,'#5a49a8',600,'center');rr(X,0,690,SW,110,0,'#1b1150');PCOL.forEach((c,i)=>{const x=70+i*92;X.fillStyle=c;X.beginPath();X.arc(x,745,pn.col===i?40:30,0,TAU);X.fill();regs.push({x:x-44,y:700,w:88,h:90,fn:()=>{pn.col=i}})});
     btn(620,708,140,74,'Undo',()=>pn.s.pop());btn(774,708,140,74,'Clear',()=>{pn.s=[]});btn(928,708,330,74,'Bring it to life',release,{c:HOT,t:'#2a0a02',z:32})}
-  if(a==='lab'){bar('Fractal lab');txt('Drag the bars to stretch each dimension.',60,130,30,DIM);zone(40,160,1200,440,'amp');for(let i=0;i<D;i++){const x=50+i*70,aw=i<3||wisps[i-3].awake,h=amp[i]/1.6*400;rr(X,x,180,56,400,14,CARD);rr(X,x,180+400-h,56,Math.max(h,8),14,aw?[MINT,GOLD,HOT][i%3]:'#43328a');txt(String(i+1),x+28,606,26,aw?INK:'#7668b8',600,'center')}
-    txt('Drift speed',60,672,30);[0,.5,1,3].forEach((v,i)=>btn(240+i*150,640,136,64,['Stop','Slow','Normal','Fast'][i],()=>{driftK=v},driftK===v?{c:MINT,t:'#06232b'}:{}));btn(880,640,170,64,'Reset',()=>{amp.fill(1);driftK=1});btn(1064,640,170,64,'Wake all',()=>{const l=wisps.filter(w=>!w.awake);l.forEach((w,i)=>setTimeout(()=>{if(!w.awake)wake(w)},i*350))});
-    txt('Shape',60,748,30);SHAPES.forEach((s,i)=>btn(240+i*210,716,196,64,s.name,()=>setShape(i),goalShape()===i?{c:GOLD,t:'#06232b'}:{}))}
+  if(a==='lab'){bar('Fractal lab');txt(`This layer uses ${layerNow+1} of the 17 dimensions. Drag a bar to stretch one.`,60,130,30,DIM);zone(40,160,1200,440,'amp');for(let i=0;i<D;i++){const x=50+i*70,aw=i<=layerNow,h=amp[i]/1.6*400;rr(X,x,180,56,400,14,CARD);rr(X,x,180+400-h,56,Math.max(h,8),14,aw?[MINT,GOLD,HOT][i%3]:'#43328a');txt(String(i+1),x+28,606,26,aw?INK:'#7668b8',600,'center')}
+    txt('Drift speed',60,672,30);[0,.5,1,3].forEach((v,i)=>btn(240+i*150,640,136,64,['Stop','Slow','Normal','Fast'][i],()=>{driftK=v},driftK===v?{c:MINT,t:'#06232b'}:{}));btn(880,640,170,64,'Reset',()=>{amp.fill(1);driftK=1});btn(1064,640,170,64,'Surprise',()=>{mixUp(Math.random);coil.set(Math.random()*9,Math.random()*9,Math.random()*9);tapB=1});
+    txt('Shape',60,748,30);SHN.forEach((s,i)=>btn(200+i*208,716,196,64,s,()=>setShape(i),goalShape()===i?{c:GOLD,t:'#06232b'}:{}))}
   if(a==='music'){bar('Music');mu.g.forEach((r,j)=>r.forEach((v,i)=>{const x=60+i*73,y=124+j*84,now1=mu.on&&(mu.step+15)%16===i;rr(X,x,y,64,74,14,v?[HOT,GOLD,MINT,'#5fc4ff','#ff9ec4','#b6e86a'][j]:now1?'#5140a8':i%4?CARD:'#38257f')}));zone(56,120,1172,508,'music');
     btn(60,670,240,84,mu.on?'Stop':'Play',()=>{sound();mu.on=!mu.on;mu.at=0;mu.step=0},{c:HOT,t:'#2a0a02',z:38});btn(330,670,150,84,'Slower',()=>{mu.bpm=Math.max(60,mu.bpm-12)});txt(mu.bpm+' beats',580,714,34,INK,600,'center');btn(680,670,150,84,'Faster',()=>{mu.bpm=Math.min(180,mu.bpm+12)});btn(860,670,170,84,'Random',()=>{mu.g=mu.g.map(r=>r.map(()=>+(Math.random()<.17)))});btn(1050,670,170,84,'Clear',()=>{mu.g=mu.g.map(r=>r.map(()=>0))})}
   if(a==='world'){bar('World');const row=(y,n,l)=>{txt(n,60,y+40,36,INK,600);l.forEach(([s,f,o],i)=>btn(320+i*230,y,214,80,s,f,o?{c:MINT,t:'#06232b'}:{}))};
     row(130,'Sky',[['Night',()=>{dawn=0},!dawn],['Sunrise',()=>{dawn=1},!!dawn]]);row(236,'Weather',[['Clear',()=>setWeather('clear'),wx==='clear'],['Rain',()=>setWeather('rain'),wx==='rain'],['Snow',()=>setWeather('snow'),wx==='snow']]);
     row(342,'Time',[['Slow',()=>{flowWant=.15},flowWant<1],['Normal',()=>{flowWant=1},flowWant===1]]);row(448,'Color',PAL.map((_,i)=>[['Reef','Aurora','Candy','Ember'][i],()=>{setPal(i)},pal===i]));
-    row(554,'Clean up',[['Light trails',wipeRibbon],['Pictures',clearPics]]);row(660,'Whale',[[awakeCount()<5?`${5-awakeCount()} more`:'Ride it',()=>{if(awakeCount()<5)say('Wake five wisps and the whale will come.',5);else ride(true);closeComp()}]])}
+    row(554,'Clean up',[['Light trails',wipeRibbon],['Pictures',clearPics]]);row(660,'Whale',[['Ride it',()=>{ride(true);closeComp()}]])}
   scr.tx.needsUpdate=true;dirty=false}
 
 const KEYS=(()=>{const rows=['1234567890','qwertyuiop',"asdfghjkl'",'zxcvbnm,.-'],o=[];rows.forEach((r,j)=>[...r].forEach((c,i)=>o.push({c,l:c,x:14+i*108+[0,0,0,0][j],y:12+j*82,w:100,h:74})));
@@ -912,17 +892,19 @@ function tagStep(){const show=xrOn&&settled&&tagsOn&&!comp.want&&menuK<.05&&!bru
 /* ---------- riding the whale ---------- */
 let riding=false,rideReq=null,fadeA=0,rideYaw=0,baseSpace=null;const seat=V(),fwd=V(1,0,0);
 const veil=new THREE.Mesh(new THREE.SphereGeometry(.2,16,12),new THREE.MeshBasicMaterial({color:0x020c10,side:THREE.BackSide,transparent:true,opacity:0,depthTest:false,depthWrite:false}));veil.renderOrder=99;veil.visible=false;veil.frustumCulled=false;scene.add(veil);
-function ride(v){if(v===riding||rideReq!==null)return;if(v&&awakeCount()<5){say('Wake five wisps and the whale will come.',5);return}if(v&&room){say('The whale ride needs full VR, not room mode.',5);return}if(v)closeComp();rideReq=v}
+function ride(v){if(v===riding||rideReq!==null)return;if(v&&room){say('The whale ride needs full VR, not room mode.',5);return}if(v)closeComp();rideReq=v}
 function rideStep(dt){
   if(rideReq!==null){fadeA=Math.min(1,fadeA+dt*3);if(fadeA>=1){riding=rideReq;rideReq=null;$('ride').textContent=riding?'Get off':'Ride the whale';
-    me.p.set(0,0,0);me.yaw=0;me.rideTurn=0;if(riding){did.ride=true;rideYaw=Math.atan2(-fwd.x,-fwd.z);say(xrOn?'Hold on! Press Y or B to get off.':'Drag to look around.',6)}else{if(baseSpace)R.xr.setReferenceSpace(baseSpace);if(!xrOn)resize()}}}
+    me.p.set(0,0,0);me.yaw=0;me.rideTurn=0;if(riding){did.ride=true;rideYaw=Math.atan2(-fwd.x,-fwd.z);say(xrOn?'Hold on! Press the blue button, Y or B to get off.':'Drag to look around.',6)}else{if(baseSpace)R.xr.setReferenceSpace(baseSpace);if(!xrOn)resize()}}}
   else if(jumpReq!==null){fadeA=Math.min(1,fadeA+dt*3);if(fadeA>=1){held.set(0,0,0);depth=jumpReq;jumpReq=null;atEnd=false;tripT=0}}
   else fadeA=Math.max(0,fadeA-dt*2);
   veil.visible=fadeA>.01;veil.material.opacity=fadeA;veil.position.copy(head);
   if(riding){let e=Math.atan2(-fwd.x,-fwd.z)-rideYaw;e=Math.atan2(Math.sin(e),Math.cos(e));rideYaw+=e*(1-Math.exp(-dt*2));seat.copy(whale.position).addScaledVector(fwd,-.5);seat.y+=.25*whale.scale.x+(xrOn?1-headY:0);
     if(xrOn&&baseSpace){setSpace(seat,rideYaw+me.rideTurn)}
     else if(!xrOn){cam.position.copy(seat).add(U.set(0,.75,0)).addScaledVector(fwd,-1.5);cam.rotation.set(-.2+lookP,rideYaw+lookY,0,'YXZ');cam.updateMatrixWorld()}}
-  if(xrOn){const v=!riding&&comp.open<.5;tagStep();board.visible=gauge.visible=settled&&!riding&&comp.open<.5;gauge.lookAt(head);BTN.forEach(b=>b.m.visible=b.l.visible=settled&&v)}}
+  if(xrOn){const v=!riding&&comp.open<.5;tagStep();board.visible=gauge.visible=settled&&!riding&&comp.open<.5;gauge.lookAt(head);BTN.forEach(b=>b.m.visible=b.l.visible=settled&&(b.whale?comp.open<.5&&!room:v));
+    const wb=BTN.find(b=>b.whale);if(wb.on!==riding){wb.on=riding;write(wb.l,[[riding?'Get off':'Ride whale',32,42,INK]]);if(!riding)placeXR()}
+    if(riding){Q.setFromAxisAngle(UP,rideYaw+me.rideTurn);wb.m.position.set(.3,headY-.45,-.48).applyQuaternion(Q).add(seat);wb.l.position.copy(wb.m.position);wb.l.position.y-=.062;wb.l.lookAt(head)}}}
 let lookY=0,lookP=0;
 
 /* ---------- wrist menu: turn a palm toward your face ---------- */
@@ -970,45 +952,39 @@ function frame(ms){
   viewInv.copy(cam.matrixWorld).invert();
   holding=false;if(xrOn&&settled)xrInput(dt);
   // drift: every awake dimension keeps slowly turning into the ones you can see
-  for(let d=3;d<D;d++){const w=wisps[d-3];gate[d]=lerp(gate[d],w.awake?1:0,1-Math.exp(-dt*1.1));
-    if(w.awake){turn(d%3,d,driftK*sd*calm*(.05+.035*Math.sin(d*2.4))*(d%2?1:-1));if(d>3&&wisps[d-4].awake)turn(d-1,d,driftK*sd*calm*.05)}}
-  if(tick%240===0)tidy();
+  turnAll(T2.set(.05,.032,-.041),driftK*sd*calm);
   if(!holding){const s=spin.length();if(s>1e-4){dq.setFromAxisAngle(U.copy(spin).divideScalar(s),s*sd*calm);heart.quaternion.premultiply(dq)}spin.lerp(U.set(0,.14,0),1-Math.exp(-dt*1.2))}
   heart.quaternion.normalize();heart.position.copy(center).add(held);
   // shape change
-  if(morph>0){morph+=dt/2.2;if(morph>=1){shape=next;setAttrs('a',SHAPES[shape].attr);morph=0;if(queued>=0){const q=queued;queued=-1;setShape(q)}}}
-  if(finale>0)finale=Math.max(0,finale-dt/7);
-  const burst=finale>0?Math.pow(Math.sin(Math.PI*Math.pow(1-finale,.6)),2)*1.1:tapB*tapB*.22*Math.sin(tapB*Math.PI);
-  {const u=sky.material.uniforms;u.c0.value.copy(cur[0]);u.c1.value.copy(cur[1]);u.c2.value.copy(cur[2])}sky.material.uniforms.t.value=now*calm;sky.material.uniforms.k.value=lerp(sky.material.uniforms.k.value,awakeCount()/HID,dt);
+  if(morph>0){morph+=dt/2.2;if(morph>=1){shape=next;morph=0;if(queued>=0){const q=queued;queued=-1;setShape(q)}}}
+  
+  const burst=tapB*tapB*.22*Math.sin(tapB*Math.PI);
+  {const u=sky.material.uniforms;u.c0.value.copy(cur[0]);u.c1.value.copy(cur[1]);u.c2.value.copy(cur[2])}sky.material.uniforms.t.value=now*calm;sky.material.uniforms.k.value=lerp(sky.material.uniforms.k.value,1,dt);
   for(let i=0;i<3;i++)cur[i].lerp(want[i],1-Math.exp(-dt*3));
   // endless zoom: three nested copies, each a quarter of the size of the one outside it
-  geo.setDrawRange(0,count);land.geometry.setDrawRange(0,xrOn?clamp(count*1.25|0,16000,52000):52000);
+  {const q=clamp(count/60000,.12,1);FK.lines.g.setDrawRange(0,(44000*q*(xrOn?.8:1)|0)*2);FK.dots.g.setDrawRange(0,26000*q|0);FK.panes.g.setDrawRange(0,(1500*Math.min(1,q*1.3)|0)*3)}land.geometry.setDrawRange(0,xrOn?clamp(count*1.25|0,16000,52000):52000);
   const H=xrOn?(R.xr.getSession()?.renderState.baseLayer?.framebufferHeight||2000):innerHeight*R.getPixelRatio();
   const pr=xrOn&&c.cameras?.[0]?c.cameras[0].projectionMatrix.elements[5]:cam.projectionMatrix.elements[5];
   const f=Math.floor(depth);
-  layers.forEach((p,s)=>{const G=f+2-s,e=depth-G,u=p.material.uniforms,k=xrOn?1.0:1.12;
-    u.scale.value=k*Math.pow(4,e)*.92;
-    u.alpha.value=smooth(-2,-1.4,e)*(1-smooth(-.35,.95,e))*(G<0||(!endless&&G>END_D+.5)?0:1)*(endless?1:1-.15*smooth(END_D-1.1,END_D,depth))*.72*clamp(Math.sqrt(16000/count),.42,1.15)*(1-.7*comp.open)*(tv.m?.4:1);
-    p.rotation.set(G*.7,G*2.4,0);u.hue.value=G*.21+now*.012;
+  act.clear();
+  layers.forEach((p,s)=>{const G=Math.max(0,f+2-s),e=depth-(f+2-s),u=p.u;p.visible=f+2-s>=0&&(endless||f+2-s<=END_D+.5);if(!p.visible)return;act.add(dimOf(G));const n=recipe(G,u);
+    u.scale.value=(xrOn?1:1.12)*Math.pow(4,e)*.92;
+    u.alpha.value=smooth(-2,-1.3,e)*(1-smooth(-.25,.98,e))*(endless?1:1-.15*smooth(END_D-1.1,END_D,depth))*(e<-.6?.42+.58*Math.pow(4,(e+.6)*1.1):1)*1.05*(1-.7*comp.open)*(tv.m?.4:1);u.dk.value=(n===1?.16:n===2?.4:.5)*Math.min(1,Math.pow(4,e*.9+.5));
+    if(n<3)p.rotation.set(0,0,0);else p.rotation.set(G*.7,G*2.4,0);u.hue.value=G*.21+now*.012;
     u.px.value=H*pr*.5;u.burst.value=burst;u.wr.value=wring.a;u.wax.value.copy(wring.ax).applyQuaternion(Q.copy(heart.quaternion).multiply(p.quaternion).invert());u.morph.value=morph;u.time.value=now;
-    u.c0.value.copy(cur[0]);u.c1.value.copy(cur[1]);u.c2.value.copy(cur[2]);
-    [u.X,u.Y,u.Z,u.W].forEach((r,i)=>{const row=M[i];for(let q=0;q<4;q++)r.value[q].set(row[q*4]*g(q*4),row[q*4+1]*g(q*4+1),row[q*4+2]*g(q*4+2),row[q*4+3]*g(q*4+3))});
-    u.L.value.set(M[0][16],M[1][16],M[2][16],M[3][16]).multiplyScalar(g(16))});
-  world(sd,H*pr*.5);journeyStep(dt);rideStep(dt);compStep(dt);weatherStep(sd);wispStep(sd,now);ringStep(dt);softStep(dt);musicStep();if(!xrOn)wringStep(null,null,false,dt);
+    u.c0.value.copy(cur[0]);u.c1.value.copy(cur[1]);u.c2.value.copy(cur[2])});
+  world(sd,H*pr*.5);journeyStep(dt);rideStep(dt);compStep(dt);weatherStep(sd);humStep(now);ringStep(dt);softStep(dt);musicStep();if(!xrOn)wringStep(null,null,false,dt);
   if(board.visible){board.lookAt(head)}
-  BTN.forEach((b,i)=>{if(b.m.visible){b.press=Math.max(0,b.press-dt*3);b.m.scale.setScalar(.026*(1+.35*b.press+(i<4&&goalShape()===i?.25+.06*Math.sin(now*3):0)))}});
+  BTN.forEach((b,i)=>{if(b.m.visible){b.press=Math.max(0,b.press-dt*3);b.m.scale.setScalar((b.whale?.04:.026)*(1+.35*b.press+(i<5&&goalShape()===i?.25+.06*Math.sin(now*3):0)))}});
   if(msgT>0)msgT-=dt;if(tick%15===0)refresh();if(tick%240===0){saveTrip();if(comp.want&&os.app==='trip')dirty=true}
   // keep it smooth: draw fewer points if frames run late, more if there is room
   if(xrOn?warm>90:tick>60&&!document.hidden&&raw<.5){const late=raw>(xrOn?.0165:.024);if(late){slow++;good=0}else{good++;slow=Math.max(0,slow-.34)}
     if(slow>14){count=Math.max(xrOn?10000:9000,count*.82|0);slow=0}else if(good>360){count=Math.min(xrOn?90000:N,count*1.12|0);good=0}}
   R.render(scene,cam);
 }
-const g=k=>(k<3?1:gate[k])*amp[k];
-(store.get('awake',[])||[]).forEach((v,i)=>{const w=wisps[i];if(v&&w){w.awake=true;w.beat=2+i*.3}});done=awakeCount()===HID;Object.assign(did,store.get('did',{}));setPal(clamp(store.get('pal',0)|0,0,PAL.length-1));
-resize();if(awakeCount())say('Welcome back. Your wisps stayed awake.',5);refresh();R.setAnimationLoop(frame);
+const depth0=deepest;Object.assign(did,store.get('did',{}));setPal(clamp(store.get('pal',0)|0,0,PAL.length-1));
+resize();if(depth0>START_D+1)say('Welcome back. The Journey app can jump to where you were.',6);refresh();R.setAnimationLoop(frame);
 document.fonts?.load('600 40px Fredoka').then(()=>{BTN.forEach(b=>write(b.l,[[b.name,32,40,'#eafaf4']]));MENU.forEach(m=>write(m.l,[[m.n,32,44,INK]]));drawKeys();tagL.forEach(m=>m.paint());dirty=true;lastText='';refresh()}).catch(()=>{});
-// make the other shapes ahead of time so switching never stalls
-[1,2].forEach(i=>setTimeout(()=>bake(SHAPES[i]),900+i*500));
 </script>
 </body>
 </html>
