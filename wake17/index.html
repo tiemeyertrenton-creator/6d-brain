@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wake the 17th Dimension</title>
-<meta name="claude:search" content="A WebXR virtual reality toy for headsets like Meta Quest, also playable on a phone or computer. A glowing 17-dimensional fractal floats in front of you. Touch 14 sleeping wisps to wake the hidden dimensions, grow a coral world around you and call a whale made of light. Twist it with your wrists, dive through 17 layers from the size of the universe to a finish at the smallest size in physics, ride the whale, paint with light, and use a floating computer with a web browser, videos, radio, weather, notes and paint. Calm, kid friendly, bright particles on a deep teal night.">
+<meta name="claude:search" content="A WebXR virtual reality toy for headsets like Meta Quest, also playable on a phone or computer. A glowing 17-dimensional fractal floats in front of you. Touch 14 sleeping wisps to wake the hidden dimensions, grow a coral world around you and call a whale made of light. Twist it with your wrists, pull the fractal open with your hands and zoom through 17 levels from a start to a finish, ride the whale, paint with light, and use a floating computer with a web browser, videos, radio, weather, notes and paint. Calm, kid friendly, bright particles on a deep teal night.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap">
 <style>
 body{margin:0;height:100dvh;overflow:hidden;background:#03141a;color:#eafaf4;color-scheme:dark;font:16px/1.45 Fredoka,system-ui,sans-serif}
@@ -111,7 +111,7 @@ const PAL=[
  [[.95,.95,.88],[.30,.80,.85],[1,.60,.25]]];
 const VS=`
 attribute vec4 a0,a1,a2,a3,b0,b1,b2,b3;attribute vec2 a4,b4;
-uniform vec4 X[4],Y[4],Z[4],W[4];uniform vec4 L;uniform float morph,scale,alpha,px,burst,time,hue,wr;uniform vec3 c0,c1,c2,wax;uniform vec4 sty;
+uniform vec4 X[4],Y[4],Z[4],W[4];uniform vec4 L;uniform float morph,scale,alpha,px,burst,time,hue,wr;uniform vec3 c0,c1,c2,wax;
 varying vec3 vC;
 void main(){
   float s=a4.y,m=smoothstep(0.,1.,clamp(morph*1.6-s*.6,0.,1.));
@@ -124,7 +124,6 @@ void main(){
   vec3 p=q.xyz/(1.-.45*w);
   p*=1.+burst*(.3+1.6*s)+sin(m*3.14159)*(.15+.5*s);
   float ta=wr*dot(p,wax),cs=cos(ta),sn=sin(ta);p=p*cs+cross(wax,p)*sn+wax*dot(wax,p)*(1.-cs);
-  p.xz*=1.+sty.y*sin(atan(p.z,p.x+1e-5)*sty.z);float tj=sty.x*p.y,cj=cos(tj),sj=sin(tj);p.xz=mat2(cj,sj,-sj,cj)*p.xz;p.y*=sty.w;
   vec4 mv=modelViewMatrix*vec4(p*scale,1.);
   float d=max(-mv.z,.02);
   gl_Position=projectionMatrix*mv;
@@ -141,7 +140,7 @@ const heart=new THREE.Group();scene.add(heart);
 const layers=[0,1,2].map(()=>{
   const v4=()=>[0,1,2,3].map(()=>new THREE.Vector4());
   const m=new THREE.ShaderMaterial({...GLOW,vertexShader:VS,fragmentShader:FS,uniforms:{X:{value:v4()},Y:{value:v4()},Z:{value:v4()},W:{value:v4()},L:{value:new THREE.Vector4()},
-    morph:{value:0},scale:{value:1},alpha:{value:1},px:{value:900},burst:{value:0},time:{value:0},hue:{value:0},wr:{value:0},sty:{value:new THREE.Vector4(0,0,0,1)},wax:{value:new THREE.Vector3(1,0,0)},c0:{value:new THREE.Color()},c1:{value:new THREE.Color()},c2:{value:new THREE.Color()}}});
+    morph:{value:0},scale:{value:1},alpha:{value:1},px:{value:900},burst:{value:0},time:{value:0},hue:{value:0},wr:{value:0},wax:{value:new THREE.Vector3(1,0,0)},c0:{value:new THREE.Color()},c1:{value:new THREE.Color()},c2:{value:new THREE.Color()}}});
   const p=new THREE.Points(geo,m);p.frustumCulled=false;heart.add(p);return p});
 let count=60000;
 function setAttrs(pre,at){at.forEach((a,i)=>geo.setAttribute(pre+i,a))}
@@ -156,7 +155,7 @@ function turn(i,j,a){const c=Math.cos(a),s=Math.sin(a),A=M[i],B=M[j];for(let k=0
 function tidy(){for(let i=0;i<D;i++){for(let j=0;j<i;j++){let d=0;for(let k=0;k<D;k++)d+=M[i][k]*M[j][k];for(let k=0;k<D;k++)M[i][k]-=d*M[j][k]}const n=Math.hypot(...M[i]);for(let k=0;k<D;k++)M[i][k]/=n}}
 const lean=[...Array(D)].map(()=>new THREE.Vector3(gauss(),gauss(),gauss()).normalize());
 function twist(v){let any=false;for(let d=3;d<D;d++)if(wisps[d-3].awake){any=true;turn(d%3,d,v.dot(lean[d]))}
-  if(!any)say('Wake a wisp first, then you can twist.',3);else did.twist=true}
+  if(!any){if(v.length()>.1)say('Wake a wisp first, then you can twist.',3)}else did.twist=true}
 
 /* ---------- sky and floor ---------- */
 const sky=new THREE.Mesh(new THREE.SphereGeometry(50,32,20),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{t:{value:0},k:{value:0},dawn:{value:0}},
@@ -240,7 +239,7 @@ function wispStep(dt,t){
     w.open=lerp(w.open,w.awake?1:0,1-Math.exp(-dt*5));w.hop=Math.max(0,w.hop-dt*1.4);
     const goal=T;
     if(w.awake){const a=t*.22*calm+i/HID*TAU,R0=.6+.08*Math.sin(t*.4+i*1.7);
-      goal.set(Math.cos(a)*R0,.26*Math.sin(a*2+i)+.05*Math.sin(t+i),Math.sin(a)*R0*.7).add(center);
+      goal.set(Math.cos(a)*R0,.26*Math.sin(a*2+i)+.05*Math.sin(t+i),Math.sin(a)*R0*.7).add(center).add(held);
       // awake wisps are curious about a still hand nearby
       for(const h of hands)if(h.on&&h.speed<.25&&!comp.want&&!riding&&menuK<.1){const d=h.tip.distanceTo(w.pos);if(d<.5)goal.lerp(U.copy(h.tip).add(V(Math.sin(i*2+t)*.09,.09+Math.cos(i+t)*.03,Math.cos(i*2+t)*.09)),.85)}
       w.vel.addScaledVector(goal.sub(w.pos),dt*5).multiplyScalar(Math.exp(-dt*2.6))
@@ -315,11 +314,11 @@ function placeXR(){
 }
 let msg='',msgT=0;
 function say(s,sec=5){if(s===msg&&msgT>0)return;msg=s;msgT=sec;refresh()}
-const STEPS=[['twist','hold a trigger and move your hand.'],['wrist','hold a trigger and roll your wrist like a doorknob.'],['zoom','hold both triggers and pull apart to dive in.'],['wring','hold both triggers and wring it like a wet towel.'],['fly','push the left stick to fly where you look.'],['menu','press Y for the menu, then touch a bubble with your other hand.'],['comp','press B for the computer.'],['ride','wake five wisps, then pick Ride whale in the menu.'],['fin','push the right stick up and dive to the finish.']];
+const STEPS=[['twist','hold a trigger and move your hand.'],['dial','hold one trigger and turn your wrist right to zoom in, left to zoom out.'],['pull','hold both triggers and pull your hands apart to open the fractal and look inside.'],['grab','hold a grip to pick the fractal up and move it.'],['wring','hold both triggers and wring it like a wet towel.'],['fly','push the left stick to fly where you look.'],['menu','press Y for the menu, then touch a bubble with your other hand.'],['comp','press B for the computer.'],['ride','wake five wisps, then pick Ride whale in the menu.'],['fin','keep pulling it open, or push the right stick up, to reach the finish.']];
 function tip(){
   if(!awakeCount())return xrOn?'Touch a sleeping wisp to wake it.':'Tap the sleeping wisps to wake them.';
   if(xrOn){const i=STEPS.findIndex(q=>!did[q[0]]);if(i<0){if(!stepsDone){stepsDone=true;tagsOn=false;store.set('tags',false)}return done?'You know every move. It is all yours.':'Find and wake every wisp. Some are behind you.'}return`Try this (${i+1} of ${STEPS.length}): ${STEPS[i][1]}`}
-  return atEnd?'This is the finish. Tap the golden one to go back.':!finished?'Press Dive to travel to the finish.':done?'Twist it, dive in, or change the shape.':'Drag to turn it. Keep waking wisps.'}
+  return atEnd?'This is the finish. Tap the gem to go back.':!finished?'Pinch it open, or press Dive, to reach the finish.':done?'Twist it, dive in, or change the shape.':'Drag to turn it. Keep waking wisps.'}
 function depthText(){const depth_=depth-START_D;return dt_(depth_)}
 function dt_(depth){const e=depth*Math.log10(4);return e<3?`×${Math.round(Math.pow(10,e)).toLocaleString('en-US')}`:`×10^${Math.floor(e)}`}
 let lastText='';
@@ -332,7 +331,7 @@ function refresh(){const n=3+awakeCount(),h=msgT>0?msg:tip(),z=depth>START_D+.05
 /* ---------- actions ---------- */
 let pal=0;const cur=PAL[0].map(c=>new THREE.Color(...c)),want=cur.map(c=>c.clone());
 function nextColor(){setPal((pal+1)%PAL.length)}
-function setPal(i){pal=i;applyPal();tone(660,.06)}
+function setPal(i){pal=i;PAL[pal].forEach((c,i)=>want[i].setRGB(...c));tone(660,.06)}
 let queued=-1;
 function setShape(i){i=(i+SHAPES.length)%SHAPES.length;$('shape').textContent='Shape: '+SHAPES[i].name;
   if(morph>0){queued=i;return}if(i===shape)return;next=i;setAttrs('b',bake(SHAPES[i]));morph=1e-4;tone(freq(i+5),.1);tone(freq(i+8),.08,.12)}
@@ -350,8 +349,8 @@ const hands=[0,1].map(i=>{
   const h={i,right:false,over:null,ui:{m:null,moved:0},hit:{},ink:false,hold:null,ray,hand,wand,beam,on:false,trig:false,grip:false,tip:V(),last:V(),q:new THREE.Quaternion(),lq:new THREE.Quaternion(),speed:0,src:null,flick:false,was:{},near:null,aim:null};
   ray.addEventListener('connected',e=>{h.on=true;h.src=e.data;h.right=e.data.handedness==='right';h.ui.tick=()=>buzz(h,.3,20);h.fresh=true;wand.visible=!e.data.hand});
   ray.addEventListener('disconnected',()=>{h.on=h.trig=h.grip=false;h.src=null;wand.visible=false;h.tip.set(0,-9,0)});
-  ray.addEventListener('selectstart',()=>{sound();if(h.over){h.uiRay=true;return}if(h.aim){h.aim.press(h);return}h.trig=true});
-  ray.addEventListener('selectend',()=>{h.trig=h.uiRay=h.ink=false;h.hold=null});
+  ray.addEventListener('selectstart',()=>{sound();if(h.over){h.uiRay=true;return}if(h.aim){h.aim.press(h);return}if(h.tvHit){h.vol=true;h.volA=0;return}h.trig=true});
+  ray.addEventListener('selectend',()=>{h.trig=h.uiRay=h.ink=h.vol=false;h.hold=null});
   ray.addEventListener('squeezestart',()=>h.grip=true);ray.addEventListener('squeezeend',()=>h.grip=false);
   h.dot=new THREE.Mesh(sph,new THREE.MeshBasicMaterial({color:c}));h.dot.scale.setScalar(.006);h.dot.visible=false;scene.add(h.dot);wand.visible=false;h.tip.set(0,-9,0);return h});
 const JN=['wrist','thumb-metacarpal','thumb-phalanx-proximal','thumb-phalanx-distal','thumb-tip',...['index','middle','ring','pinky'].flatMap(f=>['metacarpal','phalanx-proximal','phalanx-intermediate','phalanx-distal'].map(p=>`${f}-finger-${p}`).concat(f+'-finger-tip'))];
@@ -378,10 +377,13 @@ function xrInput(dt){
       if(h.touch&&!touching){lift(h.ui);h.touch=false}
       if(!touching){const H1=rayHit(kbd,org,dir,h.hit)||rayHit(scr,org,dir,h.hit);h.over=H1;if(h.uiRay&&H1){if(!h.ui.m)press(h.ui,H1.m,H1.x,H1.y);else if(H1.m===h.ui.m)drag(h.ui,H1.x,H1.y)}else if(h.ui.m&&!h.uiRay)lift(h.ui)}
     }else{h.touch=false;h.ui.m=null;h.uiRay=false}
+    h.tvHit=!!(tv.m&&!h.over&&rayHit(tv.m,org,dir,h.tvo??={}));
+    // tilt your wrist while pointing at a page to scroll it
+    if(h.over?.m===scr&&!h.src?.hand&&!h.ui.m&&os.maxScroll>0&&(os.app==='web'||os.app==='tv')){U.set(1,0,0).applyQuaternion(h.q);const rl=-Math.atan2(U.y,Math.hypot(U.x,U.z)),k=Math.abs(rl)-.55;if(k>0){scrollBy(Math.sign(rl)*Math.min(1600,k*2600)*dt);did.tilt=true}}
     h.dot.visible=!!h.over;if(h.over){h.dot.position.set((h.over.x/h.over.m.w-.5)*h.over.m.mw,(.5-h.over.y/h.over.m.h)*h.over.m.mh,.004).applyMatrix4(h.over.m.matrixWorld)}
     // carrying a picture
     if(h.hold){h.hold.p.position.copy(h.hold.o).applyQuaternion(h.q).add(org);h.hold.p.quaternion.copy(h.q).multiply(h.hold.r);h.beam.visible=false;continue}
-    if(coreHere()&&!h.over&&jumpReq===null&&h.tip.distanceTo(core.position)<.2)coreTouch(h);
+    {const gd=h.tip.distanceTo(core.position);if(!coreHere())h.arm=false;else if(gd>.3)h.arm=true;else if(gd<.15&&h.arm&&!h.over&&!h.trig&&!h.grip&&jumpReq===null){h.arm=false;coreTouch(h)}}
     if(menuK>.8&&h!==menuHand)for(const m of MENU)if(rt>m.cool&&h.tip.distanceTo(m.m.position)<.03)menuGo(m,h);
     // touch
     let near=null;if(!h.over&&!riding)for(const w of wisps)if(h.tip.distanceTo(w.pos)<(w.awake?.045:.075))near=w;
@@ -391,14 +393,14 @@ function xrInput(dt){
     h.aim=null;let best=.075;
     if(menuK>.8&&h!==menuHand&&!h.trig)for(const m of MENU){const a=dir.angleTo(U.copy(m.m.position).sub(org));if(a<best&&rt>m.cool){best=a;h.aim={pos:m.m.position,press:x=>menuGo(m,x)}}}
     if(!h.trig&&!h.over&&!h.aim&&!riding&&h!==menuHand){for(const w of wisps)if(!w.awake&&comp.open<.5){const a=dir.angleTo(U.copy(w.pos).sub(org));if(a<best){best=a;h.aim={pos:w.pos,press:x=>wake(w,x)}}}
-      if(coreHere()&&dir.angleTo(U.copy(core.position).sub(org))<.17){best=.01;h.aim={pos:core.position,press:coreTouch}}
+      if(coreHere()&&h.tip.distanceTo(core.position)>.45&&dir.angleTo(U.copy(core.position).sub(org))<.12){best=.01;h.aim={pos:core.position,press:coreTouch}}
       if(comp.open<.1){const a=dir.angleTo(U.copy(comp.g.position).sub(org));if(a<.16){best=.01;h.aim={pos:comp.g.position,press:openComp}}if(h.tip.distanceTo(comp.g.position)<.22)openComp()}
       for(const p of pics){U.copy(p.position).sub(org);const dd=U.length(),a=dir.angleTo(U);if(a<Math.max(best,Math.atan(p.r*.8/dd))){best=.02;h.aim={pos:p.position,press:x=>{x.hold={p,o:p.position.clone().sub(org.setFromMatrixPosition(x.ray.matrixWorld)).applyQuaternion(x.q.clone().invert()),r:x.q.clone().invert().multiply(p.quaternion)};buzz(x,.4,40)}}}}
       for(const b of BTN)if(b.m.visible){const a=dir.angleTo(U.copy(b.m.position).sub(org));if(a<best){best=a;h.aim={pos:b.m.position,press:x=>{b.press=1;b.cool=rt+1.2;buzz(x,.5,60);b.go()}}}}}
     h.beam.visible=!!h.aim;if(h.aim)h.beam.scale.z=Math.max(.01,h.aim.pos.distanceTo(org)-.11);
     // sticks and buttons
     const gp=h.src?.gamepad;if(gp&&!h.src.hand){const x=gp.axes[2]||0,y=gp.axes[3]||0,hit=(b,f)=>{const p=!!gp.buttons[b]?.pressed;if(p&&!h.was[b])f();h.was[b]=p};
-      if(h.right){if(Math.abs(y)>.2&&Math.abs(y)>Math.abs(x)){if(comp.want)scrollBy(y*dt*1500);else if(!riding){if(diving)setDive(false);me.dv=Math.min(1.7,(me.dv||.6)+dt*.35);zoom(-y*dt*me.dv)}}else me.dv=.6;
+      if(h.right){if(Math.abs(y)>.2&&Math.abs(y)>Math.abs(x)){if(comp.want)scrollBy(y*dt*1500);else if(!riding){glide=0;if(diving)setDive(false);me.dv=Math.min(1.7,(me.dv||.6)+dt*.35);zoom(-y*dt*me.dv)}}else me.dv=.6;
         if(Math.abs(x)>.7){if(!h.flick&&!comp.want&&!room){h.flick=true;if(riding)me.rideTurn-=Math.sign(x)*Math.PI/6;else snap(-Math.sign(x)*Math.PI/6)}}else if(Math.abs(x)<.3)h.flick=false;
         hit(3,goHome);hit(4,()=>setShape(goalShape()+1));hit(5,()=>riding?ride(false):comp.want?closeComp():openComp())}
       else{if(comp.want||riding||room)fly(0,0,false,dt);else fly(x,y,!!gp.buttons[3]?.pressed,dt);if(comp.want&&Math.abs(y)>.2)scrollBy(y*dt*1500);
@@ -408,17 +410,18 @@ function xrInput(dt){
   const [a,b]=hands,A=a.on&&(a.trig||a.grip),B=b.on&&(b.trig||b.grip);
   if(brush){for(const h of hands)if(h.on&&h.trig)brushStep(h);else h.ink=false}
   const both=A&&B&&!(brush&&(a.trig||b.trig));wringStep(a,b,both,dt);
-  if(both){const d0=a.last.distanceTo(b.last),d1=a.tip.distanceTo(b.tip);if(d0>.03&&d1>.03)zoom(clamp(Math.log(d1/d0)/Math.log(4)*1.3,-.2,.2));
+  if(both){if(diving)setDive(false);pullOpen(a,b,dt);
     const u=U.copy(b.last).sub(a.last).normalize(),v=T.copy(b.tip).sub(a.tip).normalize();dq.setFromUnitVectors(u,v);heart.quaternion.premultiply(dq)}
   else for(const h of hands)if(h.on&&!h.hold){
-    if(h.grip){dq.copy(h.q).multiply(h.lq.invert());heart.quaternion.premultiply(dq);const an=2*Math.acos(clamp(Math.abs(dq.w),0,1));spin.set(dq.x,dq.y,dq.z).multiplyScalar(dq.w<0?-1:1);if(an>1e-4)spin.setLength(Math.min(2,an/dt));holding=true}
-    else if(h.trig&&!brush){twist(U.copy(h.tip).sub(h.last).multiplyScalar(4));wristTwist(h)}}
+    if(h.grip){glide=0;dq.copy(h.q).multiply(h.lq.invert());carry(U.copy(h.tip).sub(h.last),h.tip,dq);{const an=2*Math.acos(clamp(Math.abs(dq.w),0,1));if(an>1e-5){const sg=dq.w<0?-1:1;U.set(dq.x*sg,dq.y*sg,dq.z*sg).normalize();dq.setFromAxisAngle(U,an*1.8)}}heart.quaternion.premultiply(dq);did.grab=true;const an=2*Math.acos(clamp(Math.abs(dq.w),0,1));spin.set(dq.x,dq.y,dq.z).multiplyScalar(dq.w<0?-1:1);if(an>1e-4)spin.setLength(Math.min(2,an/dt));holding=true}
+    else if(h.trig&&!brush){twist(U.copy(h.tip).sub(h.last).multiplyScalar(4));wristTwist(h,dt)}}
+  for(const h of hands){if(!h.on||!h.trig||both||brush)h.dialOn=false;if(h.vol)volTurn(h)}dialStep();
   menuStep(dt)
 }
 async function enter(mode,btn){
   sound();btn.disabled=true;
   try{const s=await navigator.xr.requestSession(mode,{optionalFeatures:['local-floor','hand-tracking']});
-    s.addEventListener('end',()=>{xrOn=false;gauge.visible=false;riding=false;rideReq=null;fadeA=0;baseSpace=null;tunnel.visible=false;tagL.forEach(m=>m.visible=false);menuPin=null;stopVideo();room=false;menuK=0;menuHand=null;MENU.forEach(m=>m.m.visible=m.l.visible=false);hands.forEach(h=>{h.dot.visible=false;h.hold=null;h.uiRay=h.touch=false;h.ui.m=null});closeComp();comp.open=0;$('ride').textContent='Ride the whale';board.visible=false;BTN.forEach(b=>b.m.visible=b.l.visible=false);sky.visible=floor.visible=land.visible=true;R.setClearAlpha(1);mJoint.visible=false;hands.forEach(h=>h.trig=h.grip=false);count=60000;resize();lastText='';refresh()});
+    s.addEventListener('end',()=>{xrOn=false;gauge.visible=false;riding=false;rideReq=null;fadeA=0;baseSpace=null;tunnel.visible=false;tagL.forEach(m=>m.visible=false);menuPin=null;stopVideo();room=false;menuK=0;menuHand=null;MENU.forEach(m=>m.m.visible=m.l.visible=false);hands.forEach(h=>{h.dot.visible=false;h.hold=null;h.vol=h.dialOn=false;h.dialG.visible=false;h.uiRay=h.touch=false;h.ui.m=null});closeComp();comp.open=0;$('ride').textContent='Ride the whale';board.visible=false;BTN.forEach(b=>b.m.visible=b.l.visible=false);sky.visible=floor.visible=land.visible=true;R.setClearAlpha(1);mJoint.visible=false;hands.forEach(h=>h.trig=h.grip=false);count=60000;resize();lastText='';refresh()});
     if(riding){riding=false;resize()}closeComp();comp.open=0;stopVideo();me.p.set(0,0,0);me.yaw=0;menuPin=null;await R.xr.setSession(s);xrOn=true;baseSpace=null;room=mode==='immersive-ar';warm=0;slow=0;count=24000;
     if(mode==='immersive-ar'){sky.visible=floor.visible=land.visible=false;R.setClearAlpha(0)}
   }catch(e){note2("VR didn't start: "+(e.message||e.name)+'.')}
@@ -442,9 +445,9 @@ $('shape').onclick=()=>{sound();setShape(goalShape()+1)};
 $('comp').onclick=()=>{sound();comp.want?closeComp():openComp()};$('ride').onclick=()=>{sound();ride(!riding)};$('reset').onclick=()=>{sound();reset()};
 $('twist').onclick=()=>{sound();twisting=!twisting;$('twist').setAttribute('aria-pressed',twisting);if(twisting)say(awakeCount()?'Now drag to twist through the hidden dimensions.':'Wake a wisp first, then drag to twist.',5)};
 $('dive').onclick=()=>{sound();setDive(!diving)};
-canvas.addEventListener('pointerdown',e=>{sound();try{canvas.setPointerCapture(e.pointerId)}catch{}if(comp.want){const q=mouseHit(e);if(q&&!mouse.m){mouse.id=e.pointerId;press(mouse,q.m,q.x,q.y)}return}ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===1)moved=0;pin=0});
+canvas.addEventListener('pointerdown',e=>{sound();try{canvas.setPointerCapture(e.pointerId)}catch{}if(comp.want){const q=mouseHit(e);if(q&&!mouse.m){mouse.id=e.pointerId;press(mouse,q.m,q.x,q.y)}return}ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===1)moved=0;pin=0;glide=0});
 canvas.addEventListener('pointermove',e=>{if(mouse.m){if(e.pointerId===mouse.id){const q=mouseHit(e);if(q&&q.m===mouse.m)drag(mouse,q.x,q.y)}return}const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];p[0]=e.clientX;p[1]=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
-  if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pin)zoom(clamp(Math.log(d/pin)/Math.log(4),-.2,.2));pin=d;return}
+  if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pin){const z=clamp(Math.log(d/pin)/LN4*1.6,-.3,.3);if(diving)setDive(false);zoom(z);glide=clamp(lerp(glide,z*60,.2),-2.2,2.2);pulling=true}pin=d;return}
   if(moved<8)return;
   if(riding){lookY+=dx*.004;lookP=clamp(lookP+dy*.004,-1,1);return}
   if(twisting||e.shiftKey)twist(U.set(dx,-dy,(dx+dy)*.5).multiplyScalar(.006));
@@ -458,49 +461,46 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();say('The graph
 function resize(){if(R.xr.isPresenting)return;const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?74:52;cam.updateProjectionMatrix();center.set(0,1.35,0);cam.position.set(0,1.42,w<h?1.75:1.85);cam.rotation.set(0,0,0);cam.lookAt(0,w<h?1.33:1.3,0);cam.updateMatrixWorld();comp.idle.set(w<h?.62:1.25,w<h?.72:.95,-.5);look.lookAt(cam.position,comp.idle,UP);comp.iq.setFromRotationMatrix(look);dirty=true;layout(false)}
 addEventListener('resize',resize);
 
-/* ---------- the journey: a start, 17 layers and a finish ----------
-   depth goes up by 1 each time everything gets 4 times bigger. The trip starts at the width of the
-   observable universe (8.8e26 m) and ends at the Planck length (1.6e-35 m), about 10^62 times smaller. */
-const LOG4=Math.log10(4),SIZE0=Math.log10(8.8e26),SIZE1=Math.log10(1.6e-35),START_D=-1,END_D=START_D+(SIZE0-SIZE1)/LOG4,SPAN=END_D-START_D;
-const LAYERS=[ // name, then twist, petals, number of petals, stretch, shape
- ['The whole universe',0,0,0,1,0],['Families of galaxies',1.6,0,0,1,2],['Inside a galaxy',3.4,.12,5,.55,0],['Between the stars',0,.3,3,1,3],['The solar system',0,.1,8,.45,2],['Earth and the Moon',-1.4,0,0,1,1],
- ['Cities from high above',0,.28,4,.7,1],['Blue whale size',1.2,.2,2,.7,3],['Ladybug size',0,.34,6,1,0],['Germs',2.4,.2,7,1.1,3],['A few atoms wide',0,.38,8,1,2],['Deep inside an atom',4.2,0,0,1.2,0],
- ['Smaller than a proton',-3,.25,3,1,1],['Past every microscope',5,.2,5,.8,2],['Nobody has looked here',-5,.35,9,1.2,3],['Space may get bumpy',6,.42,12,1,0],['The last layer',7,.3,17,1.3,2]];
-let depth=START_D,diving=false,endless=!!store.get('endless',false),deepest=store.get('deepest',START_D),finished=!!store.get('finished',false),atEnd=false,layerNow=0,push=0,jumpReq=null,tripT=0;
-const frac=d=>(d-START_D)/SPAN,layerOf=d=>endless&&d>END_D?((Math.floor(frac(d)*17)%17)+17)%17:clamp(Math.floor(frac(d)*17),0,16),layerDepth=i=>START_D+SPAN*i/17;
-function sizeText(d){if(d>END_D+.01)return'smaller than physics can describe';const e=SIZE0-(d-START_D)*LOG4,n=(v,u)=>(v>=100?Math.round(v).toLocaleString('en-US'):v>=10?v.toFixed(0):v.toFixed(1))+' '+u,m=Math.pow(10,e),ly=9.461e15;
-  if(m>=ly*1e9)return n(m/ly/1e9,'billion light-years');if(m>=ly*1e6)return n(m/ly/1e6,'million light-years');if(m>=ly*.1)return n(m/ly,'light-years');if(m>=1.609e12)return n(m/1.609e12,'billion miles');if(m>=1.609e9)return n(m/1.609e9,'million miles');if(m>=1609)return n(m/1609,'miles');if(m>=.3048)return n(m/.3048,'feet');if(m>=.0254)return n(m/.0254,'inches');
-  if(m>=1e-3)return n(m*1e3,'millimeters');if(m>=1e-6)return n(m*1e6,'microns');if(m>=1e-10)return n(m*1e9,'nanometers');return`10^${Math.round(e)} meters`}
+/* ---------- a start and a finish ----------
+   depth goes up by 1 each time everything gets 4 times bigger. The fractal is made of copies nested inside
+   copies. It has 17 levels, a first copy (the start) and a last copy (the finish), with a gem inside it. */
+const START_D=.3,SPAN=102,END_D=START_D+SPAN,LEVELS=17;
+let depth=START_D,diving=false,endless=!!store.get('endless',false),deepest=clamp(+store.get('deepest',START_D)||START_D,START_D,1e6),finished=!!store.get('finished',false),atEnd=false,layerNow=0,push=0,jumpReq=null,tripT=0;
+const frac=d=>(d-START_D)/SPAN,layerOf=d=>clamp(Math.floor(frac(d)*LEVELS),0,LEVELS-1),layerDepth=i=>START_D+SPAN*i/LEVELS;
 function zoom(d){const was=depth;depth=Math.max(START_D,depth+d);if(!endless)depth=Math.min(END_D,depth);if(Math.abs(d)>.002&&depth!==was)did.zoom=true}
-function jumpTo(d){if(jumpReq===null&&rideReq===null)jumpReq=d}
-function setDive(v){diving=v;$('dive').setAttribute('aria-pressed',v);if(v){if(!endless&&depth>=END_D-.01){jumpTo(START_D)}say('Diving. Every layer looks different.',4)}}
-/* each layer bends the fractal its own way, easing to nothing at the borders so layers join smoothly */
-const style={tw:0,pa:0,pn:0,sy:1};
-function applyPal(){const l=layerNow;for(let i=0;i<3;i++){want[i].setRGB(...PAL[(pal+l)%PAL.length][i]);want[i].offsetHSL((l*.045)%1,0,0)}}
-/* the golden one, waiting at the very bottom */
+function jumpTo(d){if(jumpReq===null&&rideReq===null){jumpReq=d;glide=0}}
+function setDive(v){diving=v;glide=0;$('dive').setAttribute('aria-pressed',v);if(v){if(!endless&&depth>=END_D-.01)jumpTo(START_D);say(endless?'Diving. This one never ends.':'Diving to the finish.',4)}}
+/* your hands hold the fractal: where you have moved it, and how it keeps gliding after you let go */
+const held=V();let glide=0,pulling=false;
+function carry(d,pivot,turn){held.add(d);if(pivot){T.copy(center).add(held).sub(pivot);if(T.length()<1.1){T.applyQuaternion(turn).add(pivot).sub(center);held.copy(T)}}held.clampLength(0,1.3);held.y=Math.max(held.y,.35-center.y)}
+function pullOpen(a,b,dt){const d0=a.last.distanceTo(b.last),d1=a.tip.distanceTo(b.tip);if(d0>.03&&d1>.03){const z=clamp(Math.log(d1/d0)/LN4*2.2,-.3,.3);zoom(z);glide=clamp(lerp(glide,z/Math.max(dt,.004),.3),-2.2,2.2)}
+  // it floats in between your hands, so you can look right into it
+  U.copy(a.tip).add(b.tip).multiplyScalar(.5).sub(center);if(U.length()<1.3){held.lerp(U,1-Math.exp(-dt*3));held.y=Math.max(held.y,.35-center.y)}pulling=true;did.pull=true}
+const LN4=Math.log(4);
+/* the gem inside the last copy: this is the finish */
 const core=new THREE.Group();scene.add(core);
-{const add=(c,x,y,z,sx,sy,sz,em)=>{const o=new THREE.Mesh(sph,new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:em,roughness:.35}));o.position.set(x,y,z);o.scale.set(sx,sy,sz);core.add(o);return o};
- add(0xffc65c,0,0,0,1,1,1,.45);for(const s of[-1,1]){add(0xffffff,s*.38,.16,.8,.26,.3,.2,.5);add(0x07222a,s*.38,.16,.95,.15,.2,.12,0);add(0xff8f6b,s*.6,-.14,.74,.14,.08,.06,.3)}
- core.halo=[1.35,1.6,1.9].map((r,i)=>{const o=new THREE.Mesh(new THREE.TorusGeometry(r,.018,8,72),new THREE.MeshBasicMaterial({...GLOW,color:new THREE.Color(1,.72,.3).multiplyScalar(.8-i*.2)}));core.add(o);return o});core.visible=false;core.hop=0}
-const coreHere=()=>core.visible&&atEnd;
-function coreTouch(h){if(!coreHere())return false;core.hop=1;buzz(h,.8,150);chime(wisps[3]);say('Back to the very beginning!',4);jumpTo(START_D);return true}
+{const o=new THREE.OctahedronGeometry(1);core.add(new THREE.Mesh(o,new THREE.MeshStandardMaterial({color:0xffc65c,emissive:0xff9a3c,emissiveIntensity:.35,roughness:.25,flatShading:true,transparent:true,opacity:.92})));
+ core.add(new THREE.LineSegments(new THREE.EdgesGeometry(o),new THREE.LineBasicMaterial({color:0xfff3cf})));core.scale.setScalar(.001);core.visible=false;core.hop=0}
+let endT=0;const coreHere=()=>core.visible&&atEnd&&endT>2.5;
+function coreTouch(h){if(!coreHere())return false;core.hop=1;buzz(h,.8,150);chime(wisps[3]);say('Back to the start!',4);jumpTo(START_D);return true}
 function journeyStep(dt){
   if(diving&&jumpReq===null){push=lerp(push,.6,1-Math.exp(-dt*1.2));zoom(push*dt);if(!endless&&depth>=END_D-1e-6){diving=false;$('dive').setAttribute('aria-pressed',false)}}else if(!diving)push=0;
+  if(!pulling&&glide){zoom(glide*dt);glide*=Math.exp(-dt*1.5);if(Math.abs(glide)<.01||depth<=START_D)glide=0}pulling=false;
   if(depth>START_D+.1&&!atEnd)tripT+=dt;else if(depth<=START_D+.1)tripT=0;
-  const l=layerOf(depth);if(l!==layerNow){const down=l>layerNow||(endless&&l===0);layerNow=l;setShape(LAYERS[l][5]);applyPal();if(!(jumpReq!==null)){tone(freq(down?l%10:9-l%10),.09,0,2);tone(freq((down?l%10:9-l%10)+2),.07,.1,2)}say(endless&&depth>END_D?'Deeper than anything real.':`Layer ${l+1}: ${LAYERS[l][0]}`,5);for(const h of hands)buzz(h,.4,80)}
-  const f=endless&&depth>END_D?(frac(depth)*17)%1:clamp(frac(depth)*17-l,0,1),w=smooth(0,.16,f)*(1-smooth(.84,1,f)),L=LAYERS[l];style.tw=L[1]*w;style.pa=L[2]*w;style.pn=L[3];style.sy=lerp(1,L[4],w);
+  const l=layerOf(depth);if(l!==layerNow){const down=l>layerNow;layerNow=l;if(jumpReq===null){const n=down?l%10:9-l%10;tone(freq(n),.08,0,2);tone(freq(n+2),.06,.1,2)}say(`Level ${l+1} of ${LEVELS}`,3);for(const h of hands)buzz(h,.3,60)}
   if(depth>deepest)deepest=depth;
-  const end=!endless&&depth>=END_D-.02;if(end&&!atEnd){atEnd=true;finished=did.fin=true;finale=1;fanfare();const t=Math.round(tripT);say(`You reached the bottom! ${t>=60?Math.floor(t/60)+' min ':''}${t%60} sec. Touch the golden one to go back.`,14);saveTrip()}else if(!end&&depth<END_D-.4)atEnd=false;
-  core.visible=!endless&&depth>END_D-3.2;if(core.visible){core.hop=Math.max(0,core.hop-dt);const s=.15*Math.pow(4,clamp(depth-END_D,-4,0)*.8)*(1+.1*Math.sin(now*2)+.3*Math.sin(core.hop*Math.PI));core.scale.setScalar(s);core.position.copy(center);look.lookAt(head,core.position,UP);core.quaternion.setFromRotationMatrix(look);core.halo.forEach((o,i)=>o.rotation.set(now*(.5+i*.2),now*(.4-i*.25),i))}
+  const end=!endless&&depth>=END_D-.02;if(end&&!atEnd){atEnd=true;finished=did.fin=true;fanfareSmall();const t=Math.round(tripT);say(`You made it to the finish! ${t>=60?Math.floor(t/60)+' min ':''}${t%60} sec. Touch the gem to go back.`,14);saveTrip()}else if(!end&&depth<END_D-.4)atEnd=false;
+  core.visible=!endless&&depth>END_D-3.2;if(core.visible){core.hop=Math.max(0,core.hop-dt);const s=.1*Math.pow(4,clamp(depth-END_D,-4,0))*(1+.05*Math.sin(now*2)+.4*Math.sin(core.hop*Math.PI));core.scale.set(s*.8,s*1.15,s*.8);core.position.copy(center).add(held);core.rotation.y=now*.5}
+  endT=atEnd?endT+dt:0;
   gaugeStep()}
 function saveTrip(){store.set('deepest',deepest);store.set('finished',finished);store.set('endless',endless)}
 /* the depth gauge */
 const gauge=label(360,800,.00092);gauge.visible=false;let gKey='';
-function gaugeStep(){const k=[Math.round(frac(depth)*340),Math.round(frac(deepest)*340),sizeText(depth),endless].join();if(k===gKey)return;gKey=k;const p=clamp(frac(depth),0,1);
-  $('fill').style.height=p*100+'%';$('gauge').setAttribute('aria-valuenow',Math.round(p*100));$('where').textContent=`${sizeText(depth)} wide`;$('lname').textContent=`Layer ${layerNow+1} of 17: ${LAYERS[layerNow][0]}`;
-  if(!xrOn)return;const g=gauge.g;g.clearRect(0,0,360,800);rr(g,40,20,26,640,13,'rgba(15,58,67,.95)');const y=i=>20+640*i/17;rr(g,40,20,26,Math.max(26,640*p),13,GOLD);rr(g,34,20+640*clamp(frac(deepest),0,1)-3,38,6,3,MINT);
-  g.textBaseline='middle';g.textAlign='left';for(let i=0;i<17;i++){const on=i===layerNow;g.font=FNT(on?30:22,on?600:400);g.fillStyle=on?GOLD:i<frac(deepest)*17?INK:'#5a8a8c';g.lineWidth=5;g.strokeStyle='rgba(3,20,26,.8)';const s=LAYERS[i][0];g.strokeText(s,86,y(i)+19,268);g.fillText(s,86,y(i)+19,268)}
-  g.font=FNT(28,600);g.fillStyle=INK;g.strokeText('Finish',86,686);g.fillText('Finish',86,686);g.fillStyle=MINT;g.strokeText(sizeText(depth)+' wide',30,740,324);g.fillText(sizeText(depth)+' wide',30,740,324);gauge.tx.needsUpdate=true}
+function gaugeStep(){const k=[Math.round(frac(depth)*340),Math.round(frac(deepest)*340),depthText(),endless].join();if(k===gKey)return;gKey=k;const p=clamp(frac(depth),0,1),past=depth>END_D+.01,where=past?'Past the finish':`Level ${layerNow+1} of ${LEVELS}`;
+  $('fill').style.height=p*100+'%';$('gauge').setAttribute('aria-valuenow',Math.round(p*100));$('where').textContent=`Zoomed ${depthText()}`;$('lname').textContent=where;
+  if(!xrOn)return;const g=gauge.g,t=(s,x,y,z,c)=>{g.font=FNT(z,600);g.lineWidth=6;g.strokeStyle='rgba(3,20,26,.8)';g.fillStyle=c;g.strokeText(s,x,y,270);g.fillText(s,x,y,270)};g.clearRect(0,0,360,800);g.textBaseline='middle';g.textAlign='left';
+  rr(g,40,40,26,600,13,'rgba(15,58,67,.95)');rr(g,40,40,26,Math.max(26,600*p),13,GOLD);for(let i=1;i<LEVELS;i++){g.fillStyle='rgba(3,20,26,.7)';g.fillRect(40,39+600*i/LEVELS,26,3)}rr(g,34,37+600*clamp(frac(deepest),0,1),38,6,3,MINT);
+  t('Start',86,46,30,INK);t('Finish',86,636,30,finished?GOLD:INK);if(p>.09&&p<.91)t(past?'':'Level '+(layerNow+1),86,40+600*p,38,GOLD);t(where,30,700,34,GOLD);t(depthText(),30,748,34,MINT);gauge.tx.needsUpdate=true}
 
 /* ---------- light brush: ribbons that follow the angle of your wrist ---------- */
 const RB=9000;
@@ -640,7 +640,7 @@ async function playVideo(o){tv.busy=true;tv.err='';dirty=true;try{let src;
     if(o.nasa){const l=(await net(o.nasa.replace(/^http:/,'https:').replace(/ /g,'%20'))).map(String),pick=['~medium.mp4','~mobile.mp4','~small.mp4','~large.mp4','~orig.mp4'].map(s=>l.find(x=>x.endsWith(s))).find(Boolean)||l.find(x=>/\.mp4$/i.test(x));if(!pick)throw Error('none');src=pick.replace(/^http:/,'https:').replace(/ /g,'%20')}
     else{const f=(await net('https://archive.org/metadata/'+encodeURIComponent(o.ia))).files||[],m=f.filter(x=>/\.mp4$/i.test(x.name)).sort((a,b)=>(+a.size||9e9)-(+b.size||9e9));if(!m.length)throw Error('none');src='https://archive.org/cors/'+encodeURIComponent(o.ia)+'/'+m[0].name.split('/').map(encodeURIComponent).join('/')}
     stopVideo();stopRadio();const v=document.createElement('video');v.crossOrigin='anonymous';v.playsInline=true;v.src=src;v.volume=.8;tv.v=v;tv.t=o.t;v.onerror=()=>{if(tv.v===v){stopVideo();tv.err='That video would not play. Try another one.';say(tv.err,5);dirty=true}};
-    const tx=new THREE.VideoTexture(v);tx.colorSpace=THREE.SRGBColorSpace;const w=xrOn?3.4:2.1,h=w*9/16;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tx}));const fr=new THREE.Mesh(new THREE.BoxGeometry(w+.08,h+.08,.03),new THREE.MeshBasicMaterial({color:0x0f3a43}));fr.position.z=-.03;m.add(fr);m.position.set(0,center.y+(xrOn?.75:.35),center.z-(xrOn?2.3:.75));scene.add(m);tv.m=m;
+    const tx=new THREE.VideoTexture(v);tx.colorSpace=THREE.SRGBColorSpace;const w=xrOn?3.4:2.1,h=w*9/16;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tx}));const fr=new THREE.Mesh(new THREE.BoxGeometry(w+.08,h+.08,.03),new THREE.MeshBasicMaterial({color:0x0f3a43}));fr.position.z=-.03;m.add(fr);m.position.set(0,center.y+(xrOn?.75:.35),center.z-(xrOn?2.3:.75));m.mw=w;m.mh=h;m.w=m.h=1;scene.add(m);tv.m=m;
     v.onloadedmetadata=()=>{if(v.videoWidth){const a=v.videoWidth/v.videoHeight;m.scale.x=Math.min(1,a/(16/9));m.scale.y=Math.min(1,(16/9)/a)}};
     await v.play();tv.busy=false;say('Now playing: '+o.t,5);closeComp()}catch(e){tv.busy=false;if(tv.v&&e.name==='NotAllowedError')tv.err='Press Play to start it.';else{stopVideo();tv.err=e.message==='none'?'That one has no file that can play here.':why(e)}}dirty=true}
 function stopVideo(){if(tv.v){tv.v.onerror=null;tv.v.pause();tv.v.removeAttribute('src');tv.v.load();tv.v=null}if(tv.m){scene.remove(tv.m);tv.m.material.map.dispose();tv.m=null}dirty=true}
@@ -759,13 +759,13 @@ function drawScreen(){
   if(a==='radio'){bar('Radio');GENRE.forEach(([n],i)=>btn(60+(i%4)*292,112+(i>>2)*82,280,70,n,()=>tune(i),rad.g===i?{c:MINT,t:'#06232b'}:{}));if(rad.busy)txt('Finding stations…',SW/2,440,38,DIM,600,'center');else if(rad.err)txt(rad.err,SW/2,440,34,GOLD,600,'center');else if(!rad.list.length)txt('Pick a kind of music to hear live stations.',SW/2,440,36,DIM,400,'center');
     rad.list.forEach((s,i)=>{const x=60+(i%2)*584,y=290+(i>>1)*82,p=rad.now?.u===s.u;btn(x,y,572,70,s.n+(s.c?'  ·  '+s.c:''),()=>p?stopRadio():playRadio(s),{z:26,...(p?{c:GOLD,t:'#06232b'}:{})})});if(rad.now){txt(fit((rad.a&&rad.a.readyState>2?'Playing: ':'Tuning in: ')+rad.now.n,860,30,600),60,748,30,GOLD,600);btn(960,712,260,72,'Stop',stopRadio,{c:HOT,t:'#2a0a02'})}}
   if(a==='notes'){bar('Notes');rr(X,60,112,1160,560,20,'#ffe9b0');const ls=note1.split('\n').flatMap(p=>lineWrap(p||' ',1090,36,400).concat(p?[]:['']));const v=ls.slice(-12);v.forEach((l,i)=>txt(l,90,146+i*44,36,'#06232b'));const last=v[v.length-1]||'';X.font=FNT(36);X.fillStyle=HOT;X.fillRect(92+X.measureText(last+(note1.endsWith(' ')&&last?' ':'')).width,126+Math.max(0,v.length-1)*44,4,40);if(!note1)txt('Type a note. It is kept on this device.',90,146,36,'#8a7440');btn(60,694,440,80,'Hang it in the air',()=>{hangNote();closeComp()},{c:HOT,t:'#2a0a02',z:34});btn(520,694,220,80,'Clear',()=>{note1='';store.set('note','')})}
-  if(a==='trip'){bar('Journey');txt(`You are ${sizeText(depth)} wide in`,60,128,30,DIM);txt(fit(`Layer ${layerNow+1}: ${LAYERS[layerNow][0]}`,760,38,600),60,172,38,GOLD,600);txt(finished?'Finished':'Tap a layer you have reached to jump there.',1220,128,26,finished?MINT:DIM,600,'right');
-    LAYERS.forEach((l,i)=>{const x=60+(i%3)*394,y=212+(i/3|0)*76,ok=deepest>=layerDepth(i)-.01;btn(x,y,374,66,`${i+1}. ${l[0]}`,()=>{if(ok){setDive(false);jumpTo(layerDepth(i)+(i?.4:0));closeComp()}else say('Dive down to it first. Then you can jump back any time.',4)},{z:25,...(i===layerNow?{c:GOLD,t:'#06232b'}:ok?{}:{t:'#4d7a7d'})})});
-    btn(60,690,270,82,'Start',()=>{setDive(false);jumpTo(START_D);closeComp()});btn(346,690,330,82,diving?'Stop diving':'Auto dive',()=>{const v=!diving;setDive(v);if(v)closeComp()},{c:HOT,t:'#2a0a02',z:34});btn(692,690,250,82,'Finish',()=>{if(finished){setDive(false);jumpTo(END_D-3);closeComp()}else say('You have to reach the bottom once first!',4)},finished?{}:{t:'#4d7a7d'});
+  if(a==='trip'){bar('Journey');const past=depth>END_D+.01;txt(past?'Past the finish':`Level ${layerNow+1} of ${LEVELS}`,60,142,46,GOLD,600);txt(`Zoomed ${depthText()}`,1220,142,36,MINT,600,'right');txt(finished?'You have reached the finish. Jump anywhere.':'Tap a level you have reached to jump there.',60,196,28,DIM);
+    for(let i=0;i<LEVELS;i++){const x=60+(i%6)*195,y=232+(i/6|0)*146,ok=deepest>=layerDepth(i)-.01;btn(x,y,180,130,String(i+1),()=>{if(ok){setDive(false);jumpTo(layerDepth(i)+(i?.2:0));closeComp()}else say('Zoom down to it first. Then you can jump back any time.',4)},{z:52,...(i===layerNow&&!past?{c:GOLD,t:'#06232b'}:ok?{}:{t:'#4d7a7d'})})}
+    btn(60,690,270,82,'Start',()=>{setDive(false);jumpTo(START_D);closeComp()});btn(346,690,330,82,diving?'Stop diving':'Auto dive',()=>{const v=!diving;setDive(v);if(v)closeComp()},{c:HOT,t:'#2a0a02',z:34});btn(692,690,250,82,'Finish',()=>{if(finished){setDive(false);jumpTo(END_D-3);closeComp()}else say('You have to reach the finish once first!',4)},finished?{}:{t:'#4d7a7d'});
     btn(958,690,262,82,endless?'Endless: on':'Endless: off',()=>{if(!finished){say('Reach the finish once to unlock endless.',4);return}endless=!endless;if(!endless&&depth>END_D)depth=END_D-.5;saveTrip()},endless?{c:MINT,t:'#06232b'}:finished?{}:{t:'#4d7a7d'})}
   if(a==='help'){bar('Help');const col=(x,h,l)=>{txt(h,x,136,36,GOLD,600);l.forEach(([k,t],i)=>{const y=172+i*62;rr(X,x,y,188,52,14,CARD);txt(k,x+94,y+27,26,MINT,600,'center');txt(t,x+204,y+27,27)})};
-    col(50,'Left hand',[['Stick','Fly where you look'],['Stick click','Fly faster'],['X','Light brush on or off'],['Y','Open the menu'],['Trigger','Twist, tap, grab'],['Grip','Spin the fractal']]);col(660,'Right hand',[['Stick up, down','Dive in or out'],['Stick sideways','Turn yourself'],['Stick click','Go home'],['A','Next shape'],['B','Computer'],['Trigger, grip','Same as left']]);
-    ['Both triggers: pull apart to dive, or wring it like a wet towel.','Quest 2 and Quest 3 controllers have the same buttons, so this fits both.','Lost? Press the right stick in and you are home.'].forEach((l,i)=>txt(l,50,578+i*44,28));btn(50,710,380,72,tagsOn?'Hide button names':'Show button names',()=>{tagsOn=!tagsOn;store.set('tags',tagsOn)},{c:MINT,t:'#06232b'});btn(450,710,330,72,'Restart the guide',()=>{for(const k in did)delete did[k];stepsDone=false;closeComp()})}
+    col(50,'Left hand',[['Stick','Fly where you look'],['Stick click','Fly faster'],['X','Light brush on or off'],['Y','Open the menu'],['Trigger','Turn wrist to zoom'],['Grip','Pick up the fractal']]);col(660,'Right hand',[['Stick up, down','Dive in or out'],['Stick sideways','Turn yourself'],['Stick click','Go home'],['A','Next shape'],['B','Computer'],['Trigger, grip','Same as left']]);
+    ['Both triggers: pull your hands apart to zoom in. Let go while moving and it glides.','Tilt your wrist: scrolls a page you point at. Trigger and turn on a video: volume.','Lost? Press the right stick in and you are home.'].forEach((l,i)=>txt(l,50,578+i*44,28));btn(50,710,380,72,tagsOn?'Hide button names':'Show button names',()=>{tagsOn=!tagsOn;store.set('tags',tagsOn)},{c:MINT,t:'#06232b'});btn(450,710,330,72,'Restart the guide',()=>{for(const k in did)delete did[k];stepsDone=false;closeComp()})}
   if(a==='weather'){bar('Weather');inputBox(60,116,940,'Type a town, like Chicago, Illinois');btn(1016,116,204,64,'Look up',submit,{c:MINT,t:'#06232b'});
     if(wxd.busy)txt('Checking the sky…',SW/2,400,40,DIM,600,'center');else if(wxd.err)lineWrap(wxd.err,1000,36,600).forEach((l,i)=>txt(l,SW/2,360+i*48,36,GOLD,600,'center'));
     else if(wxd.data){const d=wxd.data,[n,k]=WMO(d.c);txt(fit(d.name,1100,44,600),60,238,44,INK,600);txt(d.t+'°F',60,350,130,GOLD,600);txt(n,400,320,48,INK,600);txt('Wind '+d.w+' mph',400,380,34,DIM);
@@ -826,14 +826,14 @@ drawKeys();
 const me={p:V(),yaw:0,flick:false,v:0,tag:0,rideTurn:0},tunnel=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{k:{value:0}},vertexShader:'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 u;uniform float k;void main(){gl_FragColor=vec4(.01,.05,.06,smoothstep(.34,.62,length(u))*k);}'}));tunnel.renderOrder=98;tunnel.frustumCulled=false;tunnel.visible=false;scene.add(tunnel);
 const away=()=>me.p.lengthSq()>.04||Math.abs(me.yaw)>.01;
 function setSpace(p,yaw){if(!baseSpace)return;Q.setFromAxisAngle(UP,yaw).invert();T.copy(p).negate().applyQuaternion(Q);R.xr.setReferenceSpace(baseSpace.getOffsetReferenceSpace(new XRRigidTransform({x:T.x,y:T.y,z:T.z},{x:Q.x,y:Q.y,z:Q.z,w:Q.w})))}
-function goHome(){if(riding){ride(false);return}me.p.set(0,0,0);me.yaw=0;if(baseSpace)R.xr.setReferenceSpace(baseSpace);say('Home again.',2)}
+function goHome(){held.set(0,0,0);if(riding){ride(false);return}me.p.set(0,0,0);me.yaw=0;if(baseSpace)R.xr.setReferenceSpace(baseSpace);say('Home again.',2)}
 function snap(a){T.copy(head).sub(me.p);U.copy(T).applyAxisAngle(UP,a);me.p.add(T).sub(U);me.yaw+=a;setSpace(me.p,me.yaw)}
 function fly(x,y,fast,dt){const s=Math.hypot(x,y),goal=s>.18?Math.min(1,s):0;me.v=lerp(me.v,goal,1-Math.exp(-dt*5));
   if(goal){U.set(x,0,y).applyQuaternion(Q.setFromRotationMatrix(cam.matrixWorld)).multiplyScalar(dt*(fast?4.5:1.7));me.p.add(U);me.p.y=clamp(me.p.y,0,7);const d=Math.hypot(me.p.x,me.p.z);if(d>13)me.p.multiplyScalar(13/d);setSpace(me.p,me.yaw);did.fly=true}
   tunnel.visible=me.v>.03;if(tunnel.visible){tunnel.material.uniforms.k.value=me.v*.92;tunnel.quaternion.setFromRotationMatrix(cam.matrixWorld);tunnel.position.copy(head).add(U.set(0,0,-.5).applyQuaternion(tunnel.quaternion))}}
 /* names of the buttons, floating beside each controller */
 let tagsOn=store.get('tags',true),stepsDone=false;
-const tagL=[0,1].map(i=>{const m=label(440,300,.00034);const l=i?[['A','next shape'],['B','computer'],['Stick','dive and turn'],['Stick click','go home'],['Trigger','twist, tap']]:[['X','light brush'],['Y','menu'],['Stick','fly'],['Stick click','fly fast'],['Trigger','twist, tap']];
+const tagL=[0,1].map(i=>{const m=label(440,300,.00034);const l=i?[['A','next shape'],['B','computer'],['Stick','dive and turn'],['Stick click','go home'],['Trigger','turn: zoom']]:[['X','light brush'],['Y','menu'],['Stick','fly'],['Stick click','fly fast'],['Trigger','turn: zoom']];
   m.paint=()=>{const g=m.g;g.clearRect(0,0,440,300);rr(g,0,0,440,300,28,'rgba(6,35,43,.9)');g.textBaseline='middle';l.forEach(([k,t],j)=>{g.font=FNT(30,600);g.textAlign='left';g.fillStyle=i?'#ff9478':MINT;g.fillText(k,24,34+j*58);g.fillStyle=INK;g.font=FNT(30);g.textAlign='right';g.fillText(t,418,34+j*58)});m.tx.needsUpdate=true};m.paint();m.visible=false;return m});
 function tagStep(){const show=xrOn&&settled&&tagsOn&&!comp.want&&menuK<.05&&!brush;for(const h of hands){const m=tagL[h.right?1:0];const v=show&&h.on&&!h.src?.hand&&!h.trig&&!h.grip&&h.tip.distanceTo(head)<.75;m.visible=v;if(v){m.position.copy(h.tip).add(U.set(h.right?.12:-.12,.03,0).applyQuaternion(Q.setFromRotationMatrix(cam.matrixWorld)));m.quaternion.copy(Q)}}}
 
@@ -844,7 +844,7 @@ function ride(v){if(v===riding||rideReq!==null)return;if(v&&awakeCount()<5){say(
 function rideStep(dt){
   if(rideReq!==null){fadeA=Math.min(1,fadeA+dt*3);if(fadeA>=1){riding=rideReq;rideReq=null;$('ride').textContent=riding?'Get off':'Ride the whale';
     me.p.set(0,0,0);me.yaw=0;me.rideTurn=0;if(riding){did.ride=true;rideYaw=Math.atan2(-fwd.x,-fwd.z);say(xrOn?'Hold on! Press Y or B to get off.':'Drag to look around.',6)}else{if(baseSpace)R.xr.setReferenceSpace(baseSpace);if(!xrOn)resize()}}}
-  else if(jumpReq!==null){fadeA=Math.min(1,fadeA+dt*3);if(fadeA>=1){depth=jumpReq;jumpReq=null;atEnd=false;tripT=0}}
+  else if(jumpReq!==null){fadeA=Math.min(1,fadeA+dt*3);if(fadeA>=1){held.set(0,0,0);depth=jumpReq;jumpReq=null;atEnd=false;tripT=0}}
   else fadeA=Math.max(0,fadeA-dt*2);
   veil.visible=fadeA>.01;veil.material.opacity=fadeA;veil.position.copy(head);
   if(riding){let e=Math.atan2(-fwd.x,-fwd.z)-rideYaw;e=Math.atan2(Math.sin(e),Math.cos(e));rideYaw+=e*(1-Math.exp(-dt*2));seat.copy(whale.position).addScaledVector(fwd,-.5);seat.y+=.25*whale.scale.x+(xrOn?1-headY:0);
@@ -869,9 +869,16 @@ function menuGo(m,h){m.cool=rt+.9;m.press=1;buzz(h,.6,70);click();menuPin=null;m
 /* ---------- wrists: every way a hand can turn does something ---------- */
 const wring={a:0,v:0,ax:V(1,0,0)};
 const rotOf=(h,out)=>{dq.copy(h.q).multiply(h.lq.clone().invert());const s=dq.w<0?-2:2;return out.set(dq.x*s,dq.y*s,dq.z*s)}; // small turn since last frame, in radians
-function wristTwist(h){rotOf(h,mr2);dir.set(0,0,-1).applyQuaternion(h.q);const roll=mr2.dot(dir),bend=mr2.addScaledVector(dir,-roll).length()*Math.sign(mr2.x+mr2.y);const n=awakeCount();if(!n)return;
-  for(let d=3;d<D;d++)if(wisps[d-3].awake){turn((d+1)%3,d,roll*(d%2?.75:-.55));if(d>3&&wisps[d-4].awake)turn(d-1,d,bend*.8)}
-  h.dial=(h.dial||0)+roll;if(Math.abs(h.dial)>.26){h.dial=0;buzz(h,.25,14);tone(500+n*20,.012,0,.06);did.wrist=true}}
+/* one hand: hold the trigger and turn your wrist like a dial. Right goes in, left comes out.
+   A little turn goes slowly, a bigger turn goes faster, and it keeps going until you turn back or let go. */
+function wristTwist(h,dt){rotOf(h,mr2);dir.set(0,0,-1).applyQuaternion(h.q);const roll=mr2.dot(dir);if(!h.dialOn){h.dialOn=true;h.turn=0;h.tick=0;glide=0}h.turn=clamp(h.turn+roll,-2.4,2.4);
+  const a=h.turn,k=Math.abs(a)-.26;if(k>0){if(diving)setDive(false);zoom(Math.sign(a)*Math.min(2,.25+k*2)*dt);did.dial=true}
+  const t=Math.round(a/.2);if(t!==h.tick){h.tick=t;buzz(h,k>0?.4:.2,16);tone(460+t*22,.014,0,.06)}}
+/* the ring that shows how far you have turned */
+hands.forEach(h=>{const g=new THREE.Group();g.add(h.rg=new THREE.Mesh(new THREE.TorusGeometry(.045,.0022,8,48),new THREE.MeshBasicMaterial({color:0x2b6a72})));g.add(h.bd=new THREE.Mesh(sph,new THREE.MeshBasicMaterial({color:0xffffff})));h.bd.scale.setScalar(.0075);g.visible=false;scene.add(g);h.dialG=g});
+function dialStep(){for(const h of hands){const v=xrOn&&h.on&&(h.dialOn||h.vol);h.dialG.visible=!!v;if(!v)continue;const a=h.vol?h.volA:h.turn;h.dialG.position.copy(h.tip);h.dialG.quaternion.setFromRotationMatrix(cam.matrixWorld);h.bd.position.set(Math.sin(a)*.045,Math.cos(a)*.045,.004);const c=Math.abs(a)<.26&&!h.vol?0xffffff:a>0?0xffc65c:0x7df0d0;h.bd.material.color.set(c);h.rg.material.color.set(Math.abs(a)<.26&&!h.vol?0x2b6a72:c)}}
+/* pointing at a video and turning your wrist changes the volume */
+function volTurn(h){rotOf(h,mr2);dir.set(0,0,-1).applyQuaternion(h.q);const r=mr2.dot(dir);h.volA=clamp((h.volA||0)+r,-2.4,2.4);if(!tv.v)return;const o=Math.round(tv.v.volume*20);tv.v.volume=clamp(tv.v.volume+r*.45,0,1);const n=Math.round(tv.v.volume*20);if(n!==o){buzz(h,.25,14);msg='';say(`Volume ${n*5}%`,2)}}
 const mr2=V(),mr3=V();
 function wringStep(a,b,both,dt){if(both){U.copy(b.tip).sub(a.tip).normalize();const r=rotOf(b,mr2).dot(U)-rotOf(a,mr3).dot(U);wring.ax.copy(U);wring.a=clamp(wring.a+r*1.4,-7,7);wring.v=0;if(Math.abs(wring.a)>1.2)did.wring=true;wring.held=true;const k=Math.round(wring.a*2.5);if(k!==wring.k){wring.k=k;buzz(a,.3,15);buzz(b,.3,15)}}
   else{if(wring.held&&Math.abs(wring.a)>1)[4,7,9].forEach((k,j)=>tone(freq(k),.07,j*.05,1.4));wring.held=false;wring.v+=(-wring.a*38-wring.v*2.6)*dt;wring.a+=wring.v*dt;if(Math.abs(wring.a)+Math.abs(wring.v)<.002)wring.a=wring.v=0}}
@@ -895,7 +902,7 @@ function frame(ms){
     if(w.awake){turn(d%3,d,driftK*sd*calm*(.05+.035*Math.sin(d*2.4))*(d%2?1:-1));if(d>3&&wisps[d-4].awake)turn(d-1,d,driftK*sd*calm*.05)}}
   if(tick%240===0)tidy();
   if(!holding){const s=spin.length();if(s>1e-4){dq.setFromAxisAngle(U.copy(spin).divideScalar(s),s*sd*calm);heart.quaternion.premultiply(dq)}spin.lerp(U.set(0,.14,0),1-Math.exp(-dt*1.2))}
-  heart.quaternion.normalize();heart.position.copy(center);
+  heart.quaternion.normalize();heart.position.copy(center).add(held);
   // shape change
   if(morph>0){morph+=dt/2.2;if(morph>=1){shape=next;setAttrs('a',SHAPES[shape].attr);morph=0;if(queued>=0){const q=queued;queued=-1;setShape(q)}}}
   if(finale>0)finale=Math.max(0,finale-dt/7);
@@ -909,9 +916,9 @@ function frame(ms){
   const f=Math.floor(depth);
   layers.forEach((p,s)=>{const G=f+2-s,e=depth-G,u=p.material.uniforms,k=xrOn?1.0:1.12;
     u.scale.value=k*Math.pow(4,e)*.92;
-    u.alpha.value=smooth(-2,-1.4,e)*(1-smooth(-.35,.95,e))*(G<0||(!endless&&G>END_D+.5)?0:1)*(endless?1:1-smooth(END_D-1.1,END_D,depth))*(G===0&&depth<.35?1/Math.max(.35,1-smooth(-.35,.95,e))*.9:1)*.85*clamp(Math.sqrt(16000/count),.42,1.15)*(1-.7*comp.open)*(tv.m?.4:1);
+    u.alpha.value=smooth(-2,-1.4,e)*(1-smooth(-.35,.95,e))*(G<0||(!endless&&G>END_D+.5)?0:1)*(endless?1:1-.15*smooth(END_D-1.1,END_D,depth))*.85*clamp(Math.sqrt(16000/count),.42,1.15)*(1-.7*comp.open)*(tv.m?.4:1);
     p.rotation.set(G*.7,G*2.4,0);u.hue.value=G*.21+now*.012;
-    u.px.value=H*pr*.5;u.burst.value=burst;u.sty.value.set(style.tw,style.pa,style.pn,style.sy);u.wr.value=wring.a;u.wax.value.copy(wring.ax).applyQuaternion(Q.copy(heart.quaternion).multiply(p.quaternion).invert());u.morph.value=morph;u.time.value=now;
+    u.px.value=H*pr*.5;u.burst.value=burst;u.wr.value=wring.a;u.wax.value.copy(wring.ax).applyQuaternion(Q.copy(heart.quaternion).multiply(p.quaternion).invert());u.morph.value=morph;u.time.value=now;
     u.c0.value.copy(cur[0]);u.c1.value.copy(cur[1]);u.c2.value.copy(cur[2]);
     [u.X,u.Y,u.Z,u.W].forEach((r,i)=>{const row=M[i];for(let q=0;q<4;q++)r.value[q].set(row[q*4]*g(q*4),row[q*4+1]*g(q*4+1),row[q*4+2]*g(q*4+2),row[q*4+3]*g(q*4+3))});
     u.L.value.set(M[0][16],M[1][16],M[2][16],M[3][16]).multiplyScalar(g(16))});
