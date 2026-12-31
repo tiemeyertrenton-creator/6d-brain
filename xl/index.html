@@ -171,7 +171,12 @@ a{color:var(--teal)}
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const $ = id => document.getElementById(id);
-const BUILD = '2026-12-13c';
+const BUILD = '2026-12-30a';
+const PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+// if the last visit crashed before it settled (e.g. the phone ran out of memory), start in safe mode this time
+let SAFE = false; try { const n = +(localStorage.getItem('xl-boot') || 0); SAFE = n >= 1; localStorage.setItem('xl-boot', n + 1);
+  if (SAFE) { localStorage.setItem('xl-learn-on', '0'); localStorage.setItem('xl-labels', '0'); } } catch (e) {}
+setTimeout(() => { try { localStorage.setItem('xl-boot', '0'); } catch (e) {} }, 20000);
 let W = new Worker('worker.js?v=' + BUILD);
 let man = null, pts = [], neu = null, trail = [], view = 'N', layerSel = -1, writing = false, acts = null, actHist = [];
 
@@ -194,7 +199,7 @@ function onMsg(e) {
     $('layer').innerHTML = `<option value="-1">all floors</option>` + [...Array(c.L)].map((_, i) => `<option value="${i}">floor ${i + 1}</option>`).join('');
     layerSel = Math.min(layerSel, c.L - 1); $('layer').value = layerSel;
     fetch('neurons.json?v=' + encodeURIComponent(man.built)).then(r => r.ok ? r.json() : null).then(j => { neu = j; buildBrain();
-      try { if (localStorage.getItem('xl-learn-on') === '1') setLearn(true); } catch (e) {} });
+      try { if (!PHONE && !SAFE && localStorage.getItem('xl-learn-on') === '1') setLearn(true); } catch (e) {} });
   }
   if (m.type === 'learnState') { learnOn = m.on; showLearn(); if (m.msg) $('learnMsg').textContent = m.msg; if (!m.on && learnWait) { learnWait(); learnWait = null; } }
   if (m.type === 'learnStat') { hidNow = m.hid; linksNow = m.links;
@@ -229,7 +234,8 @@ $('fixBtn').onclick = fixAll;
 addEventListener('error', e => { if (!man) showFix(); });
 addEventListener('unhandledrejection', e => { if (!man) showFix(); });
 function workerErr(e) { showFix(); const t = 'Could not load the brain (' + ((e && e.message) || 'the brain helper failed to start') + '). Press Ctrl+F5 to retry.'; $('sub').textContent = t; $('msg').textContent = t; }
-W.onmessage = onMsg; W.onerror = workerErr; W.postMessage({ type: 'load' });
+W.onmessage = onMsg; W.onerror = workerErr; W.postMessage({ type: 'load', safe: SAFE });
+if (SAFE) setTimeout(() => banner('The page crashed last time (probably out of memory), so it opened in safe mode: learning and labels are off.', 9000), 1500);
 setTimeout(() => { if (!man) { $('sub').textContent += ' (taking long: tap Fix & reload if it stays stuck)'; showFix(); } }, 25000);
 function setBusy(b) { writing = b; $('go').disabled = b || !man; $('stop').disabled = !b; }
 $('go').onclick = () => { const p = $('prompt').value; $('out').innerHTML = ''; trail = []; actHist = [];
@@ -291,7 +297,7 @@ function gridSpot(i, s) { const g = []; for (let k = 5; k >= 0; k--) { g[k] = i 
 // ================= 3D world (same look as the original 6D Brain)
 const fig = $('fig'), cv = document.createElement('canvas'); fig.prepend(cv);
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); $('sub').textContent = 'Your phone ran low on graphics memory. Close some apps or tabs, then tap Fix & reload.'; showFix(); });
-const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); R.setPixelRatio(Math.min(/iPhone|iPad|Android/i.test(navigator.userAgent) ? 1.5 : 2, devicePixelRatio || 1)); R.setClearColor(0x070a18);
+const R = new THREE.WebGLRenderer({ canvas: cv, antialias: !PHONE, powerPreference: 'low-power' }); R.setPixelRatio(Math.min(PHONE ? 1.25 : 2, devicePixelRatio || 1)); R.setClearColor(0x070a18);
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x070a18, 0.02);
 const cam = new THREE.PerspectiveCamera(55, 1, 0.0005, 600); const HOME = new THREE.Vector3(0, 2, 26); cam.position.copy(HOME);
 const ctl = new OrbitControls(cam, cv); ctl.enableDamping = true; ctl.dampingFactor = 0.08; ctl.minDistance = 0.002; ctl.maxDistance = 200; ctl.zoomSpeed = 1.3; ctl.screenSpacePanning = true;
@@ -362,7 +368,7 @@ function buildBrain() {
 }
 let built1 = false, tMesh = null, TP = [], tHome = [];
 // a number on every neuron dot (same size on screen however far away you are, so zooming in spreads them apart)
-let allLab = [], labOn = true; try { labOn = localStorage.getItem('xl-labels') !== '0'; } catch (e) {}
+let allLab = [], labOn = !PHONE; try { const v = localStorage.getItem('xl-labels'); if (v) labOn = v === '1'; } catch (e) {}
 const LABSTY = { font: '600 40px "JetBrains Mono", monospace', h: 56, color: '#dfe5ff' };
 function buildLabels() {
   allLab.forEach(s => scene.remove(s)); allLab = [];

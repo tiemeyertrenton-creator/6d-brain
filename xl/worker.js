@@ -98,7 +98,8 @@ async function startLearning() {
       try { importScripts('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgpu@4.22.0/dist/tf-backend-webgpu.min.js'); } catch (e) {}
     }
     if (!backend) { backend = 'cpu';
-      try { if (self.navigator && navigator.gpu && await tf.setBackend('webgpu')) backend = 'webgpu'; } catch (e) {}
+      const phone = /iPhone|iPad|iPod|Android/i.test(self.navigator ? navigator.userAgent : '');
+      try { if (!phone && self.navigator && navigator.gpu && await tf.setBackend('webgpu')) backend = 'webgpu'; } catch (e) {}
       if (backend === 'cpu') await tf.setBackend('cpu');
       await tf.ready(); }
     if (!learnData) { const r = await fetch('learn.bin?v=' + encodeURIComponent(man.built)); if (!r.ok) throw new Error('no practice stories found');
