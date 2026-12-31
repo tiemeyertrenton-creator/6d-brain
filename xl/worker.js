@@ -59,7 +59,8 @@ function syncFromLearner() {
   const ex = learner.export(); brain = new XL.Brain(Object.assign({}, man, { cfg: learner.cfg }), null, ex.floats); masks = ex.masks;
   man.cfg = learner.cfg; dirty = false;
 }
-async function write(prompt, n, temp, topk) {
+async function write(prompt, n, temp, topk, seed) {
+  let z = seed || 0; const rnd = z ? () => (z = (z * 16807) % 2147483647) / 2147483647 : undefined;
   if (busy) return; busy = true; stop = false;
   syncFromLearner();
   const T = brain.cfg.T;
@@ -67,7 +68,7 @@ async function write(prompt, n, temp, topk) {
   brain.reset(); let lg = brain.feed(ids.slice(-T + 1));
   const t0 = performance.now(); let made = 0;
   for (let k = 0; k < n && !stop; k++) {
-    const { id, top } = XL.pick(lg, temp, topk);
+    const { id, top } = XL.pick(lg, temp, topk, rnd);
     if (id === tok.eot) { postMessage({ type: 'end', why: 'The brain decided the story was over.' }); break; }
     ids.push(id); made++;
     if (brain.n >= T) { brain.reset(); lg = brain.feed(ids.slice(-Math.floor(T / 2))); }
@@ -145,7 +146,7 @@ async function save() {
 onmessage = e => {
   const m = e.data;
   if (m.type === 'load') load(m.safe).catch(err => postMessage({ type: 'error', msg: String((err && err.message) || err), safe: !!m.safe }));
-  if (m.type === 'write') write(m.prompt, m.n, m.temp, m.topk).catch(err => { busy = false; postMessage({ type: 'error', msg: String(err.message || err) }); });
+  if (m.type === 'write') write(m.prompt, m.n, m.temp, m.topk, m.seed).catch(err => { busy = false; postMessage({ type: 'error', msg: String(err.message || err) }); });
   if (m.type === 'stop') stop = true;
   if (m.type === 'learn') { if (m.on) startLearning(); else learning = false; }
   if (m.type === 'forget') { learning = false; if (learner) { learner.dispose(); learner = null; } localSteps = 0; dbPut(null).then(() => load()); }

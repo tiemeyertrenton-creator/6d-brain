@@ -39,7 +39,7 @@ button:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px sol
 #learnBtn.on{background:var(--teal);color:#032a22;box-shadow:0 0 22px rgba(95,242,208,.55)}
 .sw2{display:flex;gap:12px;align-items:center}
 #learnStat{font:13px 'JetBrains Mono';color:var(--dim);margin-top:6px;white-space:pre-wrap}
-#upd{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20;background:var(--amb);color:#2b1a00;border-radius:14px;padding:8px 14px;font:600 14px "Space Grotesk";box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#upd{pointer-events:none;position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20;background:var(--amb);color:#2b1a00;border-radius:14px;padding:8px 14px;font:600 14px "Space Grotesk";box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #upd[hidden]{display:none}
 #zoomv{position:absolute;right:14px;bottom:calc(var(--vb,8px) + 26px);font:600 13px "JetBrains Mono";color:var(--dim)}
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:5;max-width:860px;margin:0 auto;height:var(--sh,46dvh);background:rgba(7,10,24,.94);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;display:flex;flex-direction:column;box-shadow:0 -12px 30px rgba(0,0,0,.45)}
@@ -88,6 +88,22 @@ input[type=range]{width:100px;accent-color:var(--teal)}
 #cIn{min-height:54px}
 #cState{font-size:13px;color:var(--dim);margin:6px 0}
 #fixBtn[hidden]{display:none!important}
+#devBtn{position:absolute;left:14px;top:max(318px,calc(env(safe-area-inset-top) + 318px));z-index:3;border:1px solid #ffc56b;border-radius:999px;background:rgba(17,23,51,.85);color:#ffc56b;font:700 16px 'Space Grotesk';padding:10px 18px;min-height:44px}
+#devBtn[hidden]{display:none}
+#dev{position:fixed;inset:0;z-index:9999;background:rgba(4,6,16,.72);display:flex;justify-content:flex-end}
+#dev[hidden]{display:none}
+#devIn{width:min(460px,100%);height:100%;overflow:auto;background:#0b1028;border-left:1px solid #2a3360;padding:max(14px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));font-size:14px}
+#devIn h3{margin:18px 0 6px;font:700 15px 'Space Grotesk';color:#ffc56b;letter-spacing:.02em}
+#devIn .kv{font:12.5px/1.55 'JetBrains Mono',monospace;color:#cfd6f2;white-space:pre-wrap;background:#070a18;border:1px solid #1f2750;border-radius:10px;padding:8px 10px}
+#devIn label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0;color:#cfd6f2;font-size:14px}
+#devIn input[type=range]{flex:1;max-width:190px}
+#devIn input[type=checkbox]{width:22px;height:22px}
+#devIn .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+#devIn .btns button,#devX{border:1px solid #2a3360;background:#141b3d;color:#eef1f7;border-radius:10px;padding:8px 12px;min-height:40px;font:600 14px 'Space Grotesk'}
+#devX{float:right}
+.bars div{display:grid;grid-template-columns:120px 1fr 48px;gap:6px;align-items:center;font:12px 'JetBrains Mono',monospace;color:#cfd6f2;margin:2px 0}
+.bars i{display:block;height:9px;border-radius:5px;background:linear-gradient(90deg,#5ff2d0,#b9a6ff)}
+
 #cSpace{font-size:12px;color:var(--dim);margin:-2px 0 6px}
 #mHelp[aria-pressed=true],#mCode[aria-pressed=true]{background:var(--vio);color:#120a2e;border-color:var(--vio)}
 .msg .say{border:0;background:rgba(255,255,255,.08);color:var(--ink);border-radius:8px;margin:6px 0 0;padding:3px 8px;font-size:14px;display:block}
@@ -98,10 +114,42 @@ p.note{font-size:14px;color:var(--dim)}
 a{color:var(--teal)}
 </style></head><body>
 <div id="fig">
-  <div id="ttl"><h1>6D Brain <b>XL</b></h1><p id="sub">Loading the brain…</p><span id="live">● live</span><button id="fixBtn" hidden style="pointer-events:auto;position:relative;z-index:30;display:block;margin-top:8px;border:0;border-radius:10px;padding:10px 14px;min-height:44px;font:700 15px 'Space Grotesk';background:#ffc56b;color:#2a1a00">🔧 Fix &amp; reload</button></div>
+  <div id="ttl"><h1 id="ttlH" style="pointer-events:auto;cursor:pointer;position:relative;z-index:30;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none">6D Brain <b>XL</b></h1><p id="sub">Loading the brain…</p><span id="live">● live</span><button id="fixBtn" hidden style="pointer-events:auto;position:relative;z-index:30;display:block;margin-top:8px;border:0;border-radius:10px;padding:10px 14px;min-height:44px;font:700 15px 'Space Grotesk';background:#ffc56b;color:#2a1a00">🔧 Fix &amp; reload</button></div>
   <div id="view"><button id="vW" aria-pressed="false">Words</button><button id="vN" aria-pressed="true">Neurons</button><button id="vLab" aria-pressed="true" title="show a number on every neuron">🏷 Labels</button>
     <select id="layer" title="which layer"></select></div>
   <button id="askBtn">💬 Ask the AI</button>
+  <button id="devBtn" hidden>🛠 Developer</button>
+  <div id="dev" hidden><div id="devIn">
+    <button id="devX">✕ Close</button>
+    <div style="font:700 20px 'Space Grotesk'">🛠 Developer options</div>
+    <div style="color:var(--dim);font-size:13px;margin-top:4px">Everything going on inside the 6D Brain, live. Changes are saved on this device.</div>
+    <h3>Performance (live)</h3><div class="kv" id="dvPerf">…</div>
+    <h3>Device</h3><div class="kv" id="dvDev">…</div>
+    <h3>Brain</h3><div class="kv" id="dvBrain">…</div>
+    <h3>What it’s thinking (while writing)</h3>
+    <div style="color:var(--dim);font-size:13px">Top guesses for the next word-piece, and the neurons firing hardest right now. Write a story in Words view to see it.</div>
+    <div class="bars" id="dvGuess"></div><div class="kv" id="dvFire" style="margin-top:6px">nothing yet</div>
+    <h3>Show / hide</h3>
+    <label>Neuron dots <input type="checkbox" data-d="dots"></label>
+    <label>6D-grid neighbour lines <input type="checkbox" data-d="lat"></label>
+    <label>Learned links <input type="checkbox" data-d="learn"></label>
+    <label>Floor-to-floor lines <input type="checkbox" data-d="up"></label>
+    <label>Thinking neurons <input type="checkbox" data-d="think"></label>
+    <label>6-cube frame <input type="checkbox" data-d="cube"></label>
+    <label>Star dust <input type="checkbox" data-d="dust"></label>
+    <label>Floor names <input type="checkbox" data-d="tags"></label>
+    <h3>Tuning</h3>
+    <label>Neuron size <input type="range" data-d="nsize" min="20" max="400"><span></span></label>
+    <label>Line brightness <input type="range" data-d="bright" min="0" max="500"><span></span></label>
+    <label>Graphics quality <input type="range" data-d="quality" min="50" max="200"><span></span></label>
+    <label>Max frames per second <input type="range" data-d="fps" min="15" max="120" step="15"><span></span></label>
+    <h3>Story writing</h3>
+    <label>Top-k (how many words it picks from) <input type="range" data-d="topk" min="1" max="200"><span></span></label>
+    <label>Same story every time (fixed seed) <input type="checkbox" data-d="seed"></label>
+    <h3>Tools</h3>
+    <div class="btns"><button id="dvCopy">📋 Copy all info</button><button id="dvReset">↺ Reset settings</button><button id="dvFix">🔧 Fix &amp; reload</button><button id="dvOff">Turn off developer mode</button></div>
+    <div style="color:var(--dim);font-size:12px;margin-top:14px">Tip: like on a phone or console, tap the title “6D Brain XL” 7 times to turn developer mode on or off.</div>
+  </div></div>
   <button id="learnBtn" aria-pressed="false">🧠 Learning: OFF</button>
   <div id="near"></div><div id="zoomv">1.0×</div>
   <div id="key"><i style="background:var(--teal)"></i>6-cube frame <i style="background:var(--vio)"></i>6D-grid neighbours <i style="background:linear-gradient(90deg,#f66,#6f6,#66f)"></i>learned links (colour = where they start) <i style="background:var(--amb)"></i>firing / story / just grew <i style="background:#555c7a"></i>thinking neurons (they grow)</div>
@@ -171,7 +219,7 @@ a{color:var(--teal)}
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const $ = id => document.getElementById(id);
-const BUILD = '2026-12-30a';
+const BUILD = '2026-12-31a';
 const PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
 // if the last visit crashed before it settled (e.g. the phone ran out of memory), start in safe mode this time
 let SAFE = false; try { const n = +(localStorage.getItem('xl-boot') || 0); SAFE = n >= 1; localStorage.setItem('xl-boot', n + 1);
@@ -240,7 +288,7 @@ setTimeout(() => { if (!man) { $('sub').textContent += ' (taking long: tap Fix &
 function setBusy(b) { writing = b; $('go').disabled = b || !man; $('stop').disabled = !b; }
 $('go').onclick = () => { const p = $('prompt').value; $('out').innerHTML = ''; trail = []; actHist = [];
   const s = document.createElement('span'); s.className = 'p'; s.textContent = p; $('out').appendChild(s);
-  setBusy(true); W.postMessage({ type: 'write', prompt: p, n: +$('len').value, temp: +$('temp').value / 100, topk: 40 }); };
+  setBusy(true); W.postMessage({ type: 'write', prompt: p, n: +$('len').value, temp: +$('temp').value / 100, topk: DEV.topk, seed: DEV.seed ? 12345 : 0 }); };
 $('stop').onclick = () => W.postMessage({ type: 'stop' });
 $('len').oninput = () => $('lenV').textContent = $('len').value;
 $('temp').oninput = () => $('tempV').textContent = (+$('temp').value / 100).toFixed(2);
@@ -304,9 +352,10 @@ const ctl = new OrbitControls(cam, cv); ctl.enableDamping = true; ctl.dampingFac
 let BASE = HOME.length();
 function size() { const r = fig.getBoundingClientRect(); R.setSize(r.width, r.height, false); cam.aspect = r.width / Math.max(1, r.height); cam.userData.off = ''; cam.updateProjectionMatrix(); }
 new ResizeObserver(size).observe(fig); size();
+let dustPts = null;
 { const n = 1500, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, a = Math.random() * 6.283, r = 120 + Math.random() * 160;
     p.set([r * Math.sqrt(1 - u * u) * Math.cos(a), r * u, r * Math.sqrt(1 - u * u) * Math.sin(a)], i * 3); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0x8fa0d8, size: 0.4, fog: false }))); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); dustPts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x8fa0d8, size: 0.4, fog: false })); scene.add(dustPts); }
 
 function labelTex(text, opt = {}) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), f = opt.font || '600 64px "JetBrains Mono", monospace';
@@ -509,6 +558,7 @@ function setLines(geo, idx, src) { let a = geo.getAttribute('position'); if (!a 
   const A = a.array; for (let k = 0; k < idx.length; k++) { const p = src[idx[k]]; A[k * 3] = p.x; A[k * 3 + 1] = p.y; A[k * 3 + 2] = p.z; } a.needsUpdate = true; }
 let last = performance.now();
 function draw(now) {
+  if (DEV.fps < 120 && now - (draw.lastF || 0) < 1000 / DEV.fps - 2) { requestAnimationFrame(draw); return; } draw.lastF = now;
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const sp = spin / 100 * 0.5 * dt; turn(0, 3, sp); turn(1, 4, sp * 0.7); turn(2, 5, sp * 0.5);
   const kk = 1.2 * dt; if (keys.w) turn(1, 3, kk); if (keys.s) turn(1, 3, -kk); if (keys.a) turn(0, 4, kk); if (keys.d) turn(0, 4, -kk); if (keys.q) turn(2, 5, kk); if (keys.e) turn(2, 5, -kk);
@@ -523,7 +573,7 @@ function draw(now) {
     const N = NL * NW; let cx = 0, cy = 0, cz = 0, ws = 0;
     for (let l = 0; l < NL; l++) { const x = floorX(l), y = floorY(l), dim = layerSel >= 0 && l !== layerSel;
       for (let i = 0; i < NW; i++) { const j = l * NW + i; p3(gridC[i], 1, NP[j], y, x);
-        const a = acts ? Math.max(-1, Math.min(1, acts[j] / 2)) : 0, s = (dim ? 0.5 : 0.8) + 1.2 * Math.abs(a) + (j === selN ? 0.8 : 0);
+        const a = acts ? Math.max(-1, Math.min(1, acts[j] / 2)) : 0, s = ((dim ? 0.5 : 0.8) + 1.2 * Math.abs(a) + (j === selN ? 0.8 : 0)) * DEV.nsize / 100;
         mtx.makeScale(s, s, s).setPosition(NP[j]); nMesh.setMatrixAt(j, mtx);
         col.copy(hue[i]).multiplyScalar(dim ? 0.12 : 0.35);
         if (a > 0) col.lerp(tmpCol.setRGB(1, 0.77, 0.42), a); else if (a < 0) col.lerp(tmpCol.setRGB(0.36, 0.55, 1), -a);
@@ -589,9 +639,67 @@ function draw(now) {
     if (cam.userData.off !== off + '/' + r.width + '/' + r.height) { cam.userData.off = off + '/' + r.width + '/' + r.height; cam.setViewOffset(r.width, r.height, 0, off, r.width, r.height); } }
   ctl.update();
   const z = BASE / camDist(); $('zoomv').textContent = (z < 10 ? z.toFixed(1) : Math.round(z).toLocaleString()) + '×';
-  R.render(scene, cam); requestAnimationFrame(draw);
+  devApply(); const t0 = performance.now(); R.render(scene, cam); devFrame(now, t0); requestAnimationFrame(draw);
 }
 const tmpCol = new THREE.Color(); let latKey = '', latIdx = [];
+// ================= developer options (unlock: tap the title 7 times, like Android / consoles)
+const DEVDEF = { dots: true, lat: true, learn: true, up: true, think: true, cube: true, dust: true, tags: true, nsize: 100, bright: 100, quality: 100, fps: 120, topk: 40, seed: false };
+let DEV = Object.assign({}, DEVDEF), devOn = false, lastGuess = [], lastSpeed = 0;
+try { Object.assign(DEV, JSON.parse(localStorage.getItem('xl-dev') || '{}')); devOn = localStorage.getItem('xl-devmode') === '1'; } catch (e) {}
+const saveDev = () => { try { localStorage.setItem('xl-dev', JSON.stringify(DEV)); } catch (e) {} };
+const fmtV = { nsize: v => v + '%', bright: v => v + '%', quality: v => v + '%', fps: v => v >= 120 ? 'max' : v, topk: v => v };
+function devUI() { $('devBtn').hidden = !devOn;
+  document.querySelectorAll('#devIn [data-d]').forEach(el => { const k = el.dataset.d;
+    if (el.type === 'checkbox') el.checked = !!DEV[k]; else { el.value = DEV[k]; el.nextElementSibling.textContent = fmtV[k](DEV[k]); } }); }
+document.querySelectorAll('#devIn [data-d]').forEach(el => el.addEventListener('input', () => { const k = el.dataset.d;
+  DEV[k] = el.type === 'checkbox' ? el.checked : +el.value; if (el.nextElementSibling) el.nextElementSibling.textContent = fmtV[k] ? fmtV[k](DEV[k]) : '';
+  if (k === 'quality') applyQuality(); saveDev(); }));
+function applyQuality() { const base = Math.min(PHONE ? 1.25 : 2, devicePixelRatio || 1); R.setPixelRatio(Math.max(0.4, Math.min(3, base * DEV.quality / 100))); size(); }
+applyQuality();
+let taps = 0, tapT = 0;
+$('ttlH').addEventListener('click', () => { const t = performance.now(); taps = t - tapT < 900 ? taps + 1 : 1; tapT = t;
+  if (taps >= 3 && taps < 7) banner(`${7 - taps} more tap${7 - taps > 1 ? 's' : ''} to ${devOn ? 'turn off' : 'become a'} developer`, 900);
+  if (taps >= 7) { taps = 0; devOn = !devOn; try { localStorage.setItem('xl-devmode', devOn ? '1' : '0'); } catch (e) {}
+    banner(devOn ? '🛠 You are now a developer! Tap 🛠 Developer to open the options.' : 'Developer mode is off.', 3500); devUI(); } });
+document.body.appendChild($('dev'));
+$('devBtn').onclick = () => { $('dev').hidden = false; devUI(); devInfo(); };
+$('devX').onclick = () => $('dev').hidden = true;
+$('dev').addEventListener('click', e => { if (e.target.id === 'dev') $('dev').hidden = true; });
+$('dvReset').onclick = () => { DEV = Object.assign({}, DEVDEF); saveDev(); applyQuality(); devUI(); };
+$('dvFix').onclick = () => fixAll();
+$('dvOff').onclick = () => { devOn = false; try { localStorage.setItem('xl-devmode', '0'); } catch (e) {} $('dev').hidden = true; devUI(); };
+$('dvCopy').onclick = () => { const t = ['dvPerf', 'dvDev', 'dvBrain', 'dvFire'].map(id => $(id).textContent).join('\n\n'); navigator.clipboard.writeText(t).then(() => banner('Copied the developer info', 2000)); };
+addEventListener('xl', e => { const m = e.detail; if (m.type === 'piece') { lastGuess = m.top || []; lastSpeed = m.speed || 0; } });
+let gpuName = '?'; try { const gl = R.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); gpuName = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) {}
+let fpsN = 0, fpsT = performance.now(), fpsV = 0, frameMs = 0, storeTxt = '…';
+function devInfo() {
+  navigator.storage && navigator.storage.estimate && navigator.storage.estimate().then(e => storeTxt = `${(e.usage / 1e6).toFixed(0)} MB used of ${(e.quota / 1e9).toFixed(1)} GB allowed`).catch(() => {});
+  const c = man && man.cfg;
+  $('dvDev').textContent = `device       ${PHONE ? 'phone / tablet' : 'computer'}\nscreen       ${screen.width}×${screen.height} @${devicePixelRatio}x\ngraphics     ${gpuName}\nWebGPU       ${navigator.gpu ? 'yes' : 'no'}\nCPU cores    ${navigator.hardwareConcurrency || '?'}\nmemory       ${navigator.deviceMemory ? navigator.deviceMemory + ' GB+' : 'hidden by browser'}\nstorage      ${storeTxt}\nhome-screen  ${matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'yes (app mode)' : 'no (browser tab)'}\nsafe mode    ${SAFE ? 'ON (last visit crashed)' : 'off'}`;
+  $('dvBrain').textContent = !c ? 'still loading…' :
+    `numbers      ${man.params.toLocaleString()}\nfloors       ${c.L}\nneurons      ${c.W} per floor (${c.L * c.W} dots)\nthinking     ${(hidNow || c.hid).join(' / ')}\nattention    ${c.H} heads per floor\nword-pieces  ${c.V.toLocaleString()}\nmemory span  ${c.T} word-pieces\nlinks        ${(linksNow || man.links).toLocaleString()}\nsteps        ${man.step.toLocaleString()}\nfile size    ${(man.bytes / 1e6).toFixed(2)} MB\nbuilt        ${man.built}\n6D grid      ${shape.join('×')}`;
+}
+setInterval(() => { if (!$('dev').hidden) devInfo(); }, 3000);
+function devFrame(now, t0) {
+  fpsN++; frameMs = frameMs * 0.9 + (performance.now() - t0) * 0.1;
+  if (now - fpsT > 500) { fpsV = fpsN * 1000 / (now - fpsT); fpsN = 0; fpsT = now;
+    if (!$('dev').hidden) { const i = R.info, mem = performance.memory;
+      $('dvPerf').textContent = `frames/sec   ${fpsV.toFixed(0)}\nframe time   ${frameMs.toFixed(1)} ms\ndraw calls   ${i.render.calls}\ntriangles    ${i.render.triangles.toLocaleString()}\nlines        ${i.render.lines.toLocaleString()}\npoints       ${i.render.points.toLocaleString()}\ngpu shapes   ${i.memory.geometries}\ngpu pictures ${i.memory.textures}\nresolution   ${R.domElement.width}×${R.domElement.height} (×${R.getPixelRatio().toFixed(2)})\nzoom         ${$('zoomv').textContent}\nwriting      ${lastSpeed ? lastSpeed.toFixed(1) + ' word-pieces/s' : '—'}` + (mem ? `\nJS memory    ${(mem.usedJSHeapSize / 1e6).toFixed(0)} MB` : '');
+      $('dvGuess').innerHTML = lastGuess.slice(0, 8).map(([w, p]) => `<div><span>${esc6(JSON.stringify(w))}</span><i style="width:${Math.max(2, p * 100)}%"></i><span>${(p * 100).toFixed(1)}%</span></div>`).join('');
+      if (acts && NW) { const top = []; for (let j = 0; j < acts.length; j++) top.push([Math.abs(acts[j]), j]); top.sort((a, b) => b[0] - a[0]);
+        $('dvFire').textContent = top.slice(0, 8).map(([, j]) => `floor ${Math.floor(j / NW) + 1}  neuron #${String(j % NW).padStart(3)}  ${acts[j] >= 0 ? '+' : ''}${acts[j].toFixed(3)}`).join('\n'); } } }
+}
+function esc6(t) { return t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+function devApply() {   // runs every frame, just before drawing
+  if (view !== 'N') { if (dustPts) dustPts.visible = DEV.dust; cube.visible = DEV.cube; return; }
+  if (!DEV.dots && nMesh) nMesh.visible = false; if (!DEV.lat) latL.visible = false; if (!DEV.learn) learnL.visible = false;
+  if (!DEV.up) upL.visible = false; if (!DEV.think && tMesh) tMesh.visible = false; if (!DEV.tags) floorTags.forEach(t => t.visible = false);
+  cube.visible = DEV.cube; if (dustPts) dustPts.visible = DEV.dust;
+  const b = DEV.bright / 100; latL.material.opacity = Math.min(1, latL.material.opacity * b); learnL.material.opacity = Math.min(1, learnL.material.opacity * b);
+  upL.material.opacity = Math.min(1, 0.06 * b); cube.material.opacity = Math.min(1, 0.13 * b);
+}
+devUI();
+
 requestAnimationFrame(draw);
 addEventListener('keydown', e => { if (e.key.startsWith('Arrow') && !/TEXTAREA|SELECT|INPUT/.test(e.target.tagName)) e.preventDefault(); });
 </script>
