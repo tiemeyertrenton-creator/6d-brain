@@ -98,7 +98,7 @@ a{color:var(--teal)}
 </style></head><body>
 <div id="fig">
   <div id="ttl"><h1>6D Brain <b>XL</b></h1><p id="sub">Loading the brain…</p><span id="live">● live</span></div>
-  <div id="view"><button id="vW" aria-pressed="false">Words</button><button id="vN" aria-pressed="true">Neurons</button>
+  <div id="view"><button id="vW" aria-pressed="false">Words</button><button id="vN" aria-pressed="true">Neurons</button><button id="vLab" aria-pressed="true" title="show a number on every neuron">🏷 Labels</button>
     <select id="layer" title="which layer"></select></div>
   <button id="askBtn">💬 Ask the AI</button>
   <button id="learnBtn" aria-pressed="false">🧠 Learning: OFF</button>
@@ -159,7 +159,7 @@ a{color:var(--teal)}
     </div>
     <h2>What you’re looking at</h2>
     <p class="note"><b>Neurons</b>: every layer’s neurons sit on their own 6D grid (512 per layer in the full XL, a 4×4×4×2×2×2 grid), laid out in 2 rows: the first floors across the top row and the rest across the bottom row, so each column is a stack of 2.
-      Violet lines join 6D-grid neighbours, teal lines carry each neuron across to the next floor, and the coloured lines are the strongest learned links, coloured by the neuron they <b>start</b> from (bright at the start, fading where they end).
+      Every dot has its neuron number on it (🏷 Labels turns them off; zoom in to spread them apart, and the small thinking-neuron dots get labels when you fly close). Violet lines join 6D-grid neighbours, teal lines carry each neuron across to the next floor, and the coloured lines are the strongest learned links, coloured by the neuron they <b>start</b> from (bright at the start, fading where they end).
       Neurons glow amber when they fire positive and blue when negative, live, as the brain writes.</p>
     <p class="note"><b>Words</b>: every word-piece at its spot in 6D space, squeezed into 3D. The amber path is the story being written.</p>
     <p class="note">Runs entirely on your device, and nothing you type leaves your browser. It learned from TinyStories, so it writes simple stories best. It predicts the next word-piece; it doesn’t understand or chat like Claude.
@@ -340,13 +340,26 @@ function buildBrain() {
   if (nMesh) { scene.remove(nMesh); nMesh.dispose(); }
   nMesh = new THREE.InstancedMesh(nGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), N); nMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(nMesh);
   NP = Array.from({ length: N }, () => new THREE.Vector3());
-  rebuildLinks(); buildThinking();
+  rebuildLinks(); buildThinking(); buildLabels(); labSize();
   floorTags.forEach(s => scene.remove(s)); floorTags = [...Array(NL)].map((_, l) => { const s = sprite(`floor ${l + 1}`, { font: '600 44px "Space Grotesk", sans-serif', color: '#9aa3bd' }, 0.35); scene.add(s); return s; });
   const total = lattice.length / 2 * NL + learned.length / 2 + (NL - 1) * NW;
   $('stats').textContent += ` · ${total.toLocaleString()} lines drawn`;
   selN = -1; latKey = ''; showDetail();
 }
 let built1 = false, tMesh = null, TP = [], tHome = [];
+// a number on every neuron dot (same size on screen however far away you are, so zooming in spreads them apart)
+let allLab = [], labOn = true; try { labOn = localStorage.getItem('xl-labels') !== '0'; } catch (e) {}
+const LABSTY = { font: '600 40px "JetBrains Mono", monospace', h: 56, color: '#dfe5ff' };
+function buildLabels() {
+  allLab.forEach(s => scene.remove(s)); allLab = [];
+  const mats = [...Array(NW)].map((_, i) => { const { t, aspect } = labelTex('' + i, LABSTY);
+    return { m: new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, sizeAttenuation: false }), aspect }; });
+  for (let l = 0; l < NL; l++) for (let i = 0; i < NW; i++) { const { m, aspect } = mats[i], sp = new THREE.Sprite(m);
+    sp.userData = { aspect }; sp.renderOrder = 5; sp.visible = false; scene.add(sp); allLab.push(sp); }
+}
+function labSize() { const h = Math.max(9, Math.min(13, innerHeight / 70)) / innerHeight * 2 * Math.tan(cam.fov * Math.PI / 360);
+  allLab.forEach(sp => sp.scale.set(h * sp.userData.aspect, h, 1)); }
+addEventListener('resize', () => setTimeout(labSize, 50));
 function rebuildLinks() {
   // learned links (coloured by where they start)
   learned = []; const cols = [];
@@ -387,6 +400,8 @@ function setView(v) { view = v; $('vW').setAttribute('aria-pressed', v === 'W');
   selN = -1; follow = null; showDetail(); ctl.target.set(0, 0, 0); cam.position.copy(v === 'N' ? HOME : new THREE.Vector3(0, 0.6, 9)); BASE = cam.position.length();
   if (v === 'W' && pts.length && !wordMesh) buildWords(); }
 $('vW').onclick = () => setView('W'); $('vN').onclick = () => setView('N');
+$('vLab').setAttribute('aria-pressed', labOn);
+$('vLab').onclick = () => { labOn = !labOn; $('vLab').setAttribute('aria-pressed', labOn); try { localStorage.setItem('xl-labels', labOn ? '1' : '0'); } catch (e) {} };
 $('layer').onchange = () => { layerSel = +$('layer').value; const x = layerSel < 0 ? 0 : floorX(layerSel), y = layerSel < 0 ? 0 : floorY(layerSel);
   tmpA.subVectors(cam.position, ctl.target); ctl.target.set(x, y, 0); if (layerSel >= 0) tmpA.setLength(7); else tmpA.setLength(HOME.length()); cam.position.copy(ctl.target).add(tmpA); };
 
@@ -481,7 +496,7 @@ function draw(now) {
     CE6.forEach(([i, j], e) => { p3(CV6[i], k, tmpA, y, x); p3(CV6[j], k, tmpB, y, x); a.set([tmpA.x, tmpA.y, tmpA.z, tmpB.x, tmpB.y, tmpB.z], e * 6); }); cubeGeo.attributes.position.needsUpdate = true; }
   const showN = view === 'N' && nMesh, showW = view === 'W' && wordMesh;
   [latL, learnL, upL, focusL, ring, activity].forEach(o => o.visible = !!showN); if (nMesh) nMesh.visible = !!showN; floorTags.forEach(s => s.visible = !!showN);
-  if (!showN) nLabels.forEach(s => s.visible = false); if (tMesh && !showN) tMesh.visible = false;
+  if (!showN) { nLabels.forEach(s => s.visible = false); allLab.forEach(s => s.visible = false); } if (tMesh && !showN) tMesh.visible = false;
   trailL.visible = thoughtS.visible = !!showW && trail.length > 0; if (wordMesh) wordMesh.visible = !!showW; if (!showW) wordLabels.forEach(s => s.visible = false);
   let followPos = null;
   if (showN) {
@@ -519,9 +534,14 @@ function draw(now) {
     activity.visible = ws > 0; if (ws > 0) activity.position.set(cx / ws, cy / ws + 0.3, cz / ws);
     if (follow && follow.v === 'N') followPos = NP[follow.i];
     // detail labels on the neurons closest to you
+    for (let j = 0; j < allLab.length && j < N; j++) { const sp = allLab[j], l = Math.floor(j / NW);
+      sp.visible = labOn && !(layerSel >= 0 && l !== layerSel); if (sp.visible) { sp.position.copy(NP[j]); sp.position.y += 0.045; } }
     const close = []; for (let j = 0; j < N; j++) { const d = NP[j].distanceTo(cam.position); if (d < 1.6) close.push([d, j]); }
+    if (labOn && tMesh) for (let k = 0; k < tHome.length; k++) { const d = TP[k].distanceTo(cam.position); if (d < 0.9) close.push([d + 0.0001, -1 - k]); }
     close.sort((a, b) => a[0] - b[0]);
-    nLabels.forEach((s, k) => { const c = close[k]; if (!c) { s.visible = false; return; } const j = c[1], v = acts ? acts[j] : 0;
+    nLabels.forEach((s, k) => { const c = close[k]; if (!c) { s.visible = false; return; }
+      if (c[1] < 0) { const t = tHome[-1 - c[1]]; retext(s, `thinking #${t[3]} · floor ${t[0] + 1}`, MONO); s.visible = true; s.position.copy(TP[-1 - c[1]]); s.position.y -= 0.05; return; }
+      const j = c[1], v = acts ? acts[j] : 0;
       retext(s, `#${j % NW} ${v >= 0 ? '+' : ''}${(+v).toFixed(2)}${c[0] < 0.5 ? '  (' + gridSpot(j % NW, shape).join(',') + ')' : ''}`, MONO);
       s.visible = true; s.position.copy(NP[j]); s.position.y -= 0.07; });
   }
