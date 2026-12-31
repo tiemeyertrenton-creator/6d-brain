@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wake the 17th Dimension</title>
-<meta name="claude:search" content="A WebXR virtual reality toy for headsets like Meta Quest, also playable on a phone or computer. A glowing 17-dimensional fractal floats in front of you. Touch 14 sleeping wisps to wake the hidden dimensions, grow a coral world around you and call a whale made of light. Twist it with your wrists, dive in with endless zoom, ride the whale, paint with light, and use a floating computer with a web browser, videos, radio, weather, notes and paint. Calm, kid friendly, bright particles on a deep teal night.">
+<meta name="claude:search" content="A WebXR virtual reality toy for headsets like Meta Quest, also playable on a phone or computer. A glowing 17-dimensional fractal floats in front of you. Touch 14 sleeping wisps to wake the hidden dimensions, grow a coral world around you and call a whale made of light. Twist it with your wrists, dive through 17 layers from the size of the universe to a finish at the smallest size in physics, ride the whale, paint with light, and use a floating computer with a web browser, videos, radio, weather, notes and paint. Calm, kid friendly, bright particles on a deep teal night.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap">
 <style>
 body{margin:0;height:100dvh;overflow:hidden;background:#03141a;color:#eafaf4;color-scheme:dark;font:16px/1.45 Fredoka,system-ui,sans-serif}
@@ -14,13 +14,16 @@ header{position:absolute;top:0;left:0;right:0;padding:16px 18px;pointer-events:n
 h1{margin:0;font-size:clamp(22px,5vw,34px);line-height:1.05;font-weight:600}
 header p{margin:6px 0 0;max-width:34em}
 #count{color:#ffc65c;font-weight:600}
+#gauge{position:absolute;right:14px;top:104px;bottom:190px;width:10px;border-radius:5px;background:#0f3a43;overflow:hidden;pointer-events:none}#fill{display:block;width:100%;height:0;background:#ffc65c;border-radius:5px}
+#place{position:absolute;right:32px;top:98px;margin:0;text-align:right;max-width:60vw;font-size:14px;line-height:1.35;pointer-events:none;text-shadow:0 0 6px #03141a,0 0 3px #03141a}#place b{display:block;color:#ffc65c;font-weight:600}
+@media(max-width:600px){#place{top:128px}#gauge{top:134px}}
 nav{position:absolute;bottom:0;left:0;right:0;padding:12px 14px calc(14px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 button{font:600 16px Fredoka,system-ui,sans-serif;min-height:44px;padding:8px 16px;border:0;border-radius:22px;background:#0f3a43;color:#eafaf4;cursor:pointer}
 button:hover{background:#17505b}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 button[aria-pressed=true]{background:#7df0d0;color:#03231f}
 .go{background:#ff7a59;color:#2a0a02}.go:hover{background:#ff9478}
 #vrnote{flex-basis:100%;margin:0;text-align:center;font-size:14px;text-shadow:0 0 6px #03141a}
-body.pc nav,body.pc header{visibility:hidden}
+body.pc nav,body.pc header,body.pc #gauge,body.pc #place{visibility:hidden}
 [hidden]{display:none!important}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
@@ -31,6 +34,8 @@ body.pc nav,body.pc header{visibility:hidden}
   <h1>Wake the 17th Dimension</h1>
   <p><span id="count">3 of 17 awake</span> <span id="hint">Loading the fractal…</span></p>
 </header>
+<div id="gauge" role="progressbar" aria-label="How deep you are" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="fill"></i></div>
+<p id="place"><b id="lname"></b><span id="where"></span></p>
 <nav>
   <button id="vr" class="go" hidden>Enter VR</button>
   <button id="ar" class="go" hidden>Put it in my room</button>
@@ -53,6 +58,9 @@ let seed=17;const rnd=()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^seed>>>
 const gauss=()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(TAU*rnd());
 
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+
+/* ---------- things that are kept between visits, in this browser only ---------- */
+const store=(()=>{let d={};try{d=JSON.parse(localStorage.getItem('wake17')||'{}')||{}}catch{}return{get:(k,v)=>d[k]??v,set(k,v){d[k]=v;try{localStorage.setItem('wake17',JSON.stringify(d))}catch{}}}})();
 
 /* ---------- renderer ---------- */
 const canvas=$('c');
@@ -103,7 +111,7 @@ const PAL=[
  [[.95,.95,.88],[.30,.80,.85],[1,.60,.25]]];
 const VS=`
 attribute vec4 a0,a1,a2,a3,b0,b1,b2,b3;attribute vec2 a4,b4;
-uniform vec4 X[4],Y[4],Z[4],W[4];uniform vec4 L;uniform float morph,scale,alpha,px,burst,time,hue,wr;uniform vec3 c0,c1,c2,wax;
+uniform vec4 X[4],Y[4],Z[4],W[4];uniform vec4 L;uniform float morph,scale,alpha,px,burst,time,hue,wr;uniform vec3 c0,c1,c2,wax;uniform vec4 sty;
 varying vec3 vC;
 void main(){
   float s=a4.y,m=smoothstep(0.,1.,clamp(morph*1.6-s*.6,0.,1.));
@@ -116,6 +124,7 @@ void main(){
   vec3 p=q.xyz/(1.-.45*w);
   p*=1.+burst*(.3+1.6*s)+sin(m*3.14159)*(.15+.5*s);
   float ta=wr*dot(p,wax),cs=cos(ta),sn=sin(ta);p=p*cs+cross(wax,p)*sn+wax*dot(wax,p)*(1.-cs);
+  p.xz*=1.+sty.y*sin(atan(p.z,p.x+1e-5)*sty.z);float tj=sty.x*p.y,cj=cos(tj),sj=sin(tj);p.xz=mat2(cj,sj,-sj,cj)*p.xz;p.y*=sty.w;
   vec4 mv=modelViewMatrix*vec4(p*scale,1.);
   float d=max(-mv.z,.02);
   gl_Position=projectionMatrix*mv;
@@ -132,7 +141,7 @@ const heart=new THREE.Group();scene.add(heart);
 const layers=[0,1,2].map(()=>{
   const v4=()=>[0,1,2,3].map(()=>new THREE.Vector4());
   const m=new THREE.ShaderMaterial({...GLOW,vertexShader:VS,fragmentShader:FS,uniforms:{X:{value:v4()},Y:{value:v4()},Z:{value:v4()},W:{value:v4()},L:{value:new THREE.Vector4()},
-    morph:{value:0},scale:{value:1},alpha:{value:1},px:{value:900},burst:{value:0},time:{value:0},hue:{value:0},wr:{value:0},wax:{value:new THREE.Vector3(1,0,0)},c0:{value:new THREE.Color()},c1:{value:new THREE.Color()},c2:{value:new THREE.Color()}}});
+    morph:{value:0},scale:{value:1},alpha:{value:1},px:{value:900},burst:{value:0},time:{value:0},hue:{value:0},wr:{value:0},sty:{value:new THREE.Vector4(0,0,0,1)},wax:{value:new THREE.Vector3(1,0,0)},c0:{value:new THREE.Color()},c1:{value:new THREE.Color()},c2:{value:new THREE.Color()}}});
   const p=new THREE.Points(geo,m);p.frustumCulled=false;heart.add(p);return p});
 let count=60000;
 function setAttrs(pre,at){at.forEach((a,i)=>geo.setAttribute(pre+i,a))}
@@ -301,19 +310,20 @@ const board=label(1024,200,.0011);board.visible=false;
 const BTN=[...SHAPES.map((s,i)=>({name:s.name,col:['#7df0d0','#ffc65c','#ff7a59','#ff9ec4'][i],go:()=>setShape(i)})),{name:'Color',col:'#eafaf4',go:nextColor},{name:'Start over',col:'#5fa8b5',go:reset}];
 BTN.forEach(b=>{b.m=new THREE.Mesh(sph,new THREE.MeshStandardMaterial({color:b.col,emissive:b.col,emissiveIntensity:.35,roughness:.4}));b.m.scale.setScalar(.026);b.l=label(256,64,.0005);write(b.l,[[b.name,32,40,'#eafaf4']]);b.press=0;b.cool=0;b.m.visible=b.l.visible=false;scene.add(b.m)});
 function placeXR(){
-  board.position.set(0,center.y+.62,center.z-.15);
+  board.position.set(0,center.y+.62,center.z-.15);gauge.position.set(-.98,center.y+.02,center.z-.1);
   BTN.forEach((b,i)=>{const a=(i-2.5)*.27;b.m.position.set(Math.sin(a)*.5,headY-.62,-Math.cos(a)*.5);b.l.position.copy(b.m.position);b.l.position.y-=.05;b.l.lookAt(0,headY,0)});
 }
 let msg='',msgT=0;
 function say(s,sec=5){if(s===msg&&msgT>0)return;msg=s;msgT=sec;refresh()}
-const STEPS=[['twist','hold a trigger and move your hand.'],['wrist','hold a trigger and roll your wrist like a doorknob.'],['zoom','hold both triggers and pull apart to dive in.'],['wring','hold both triggers and wring it like a wet towel.'],['fly','push the left stick to fly where you look.'],['menu','press Y for the menu, then touch a bubble with your other hand.'],['comp','press B for the computer.'],['ride','wake five wisps, then pick Ride whale in the menu.']];
+const STEPS=[['twist','hold a trigger and move your hand.'],['wrist','hold a trigger and roll your wrist like a doorknob.'],['zoom','hold both triggers and pull apart to dive in.'],['wring','hold both triggers and wring it like a wet towel.'],['fly','push the left stick to fly where you look.'],['menu','press Y for the menu, then touch a bubble with your other hand.'],['comp','press B for the computer.'],['ride','wake five wisps, then pick Ride whale in the menu.'],['fin','push the right stick up and dive to the finish.']];
 function tip(){
   if(!awakeCount())return xrOn?'Touch a sleeping wisp to wake it.':'Tap the sleeping wisps to wake them.';
   if(xrOn){const i=STEPS.findIndex(q=>!did[q[0]]);if(i<0){if(!stepsDone){stepsDone=true;tagsOn=false;store.set('tags',false)}return done?'You know every move. It is all yours.':'Find and wake every wisp. Some are behind you.'}return`Try this (${i+1} of ${STEPS.length}): ${STEPS[i][1]}`}
-  return done?'Twist it, dive in, or change the shape.':'Drag to turn it. Keep waking wisps.'}
-function depthText(){const e=depth*Math.log10(4);return e<3?`×${Math.round(Math.pow(10,e)).toLocaleString('en-US')}`:`×10^${Math.floor(e)}`}
+  return atEnd?'This is the finish. Tap the golden one to go back.':!finished?'Press Dive to travel to the finish.':done?'Twist it, dive in, or change the shape.':'Drag to turn it. Keep waking wisps.'}
+function depthText(){const depth_=depth-START_D;return dt_(depth_)}
+function dt_(depth){const e=depth*Math.log10(4);return e<3?`×${Math.round(Math.pow(10,e)).toLocaleString('en-US')}`:`×10^${Math.floor(e)}`}
 let lastText='';
-function refresh(){const n=3+awakeCount(),h=msgT>0?msg:tip(),z=depth>.35?`, zoomed ${depthText()}`:'';const all=n+h+z+xrOn;if(all===lastText)return;lastText=all;
+function refresh(){const n=3+awakeCount(),h=msgT>0?msg:tip(),z=depth>START_D+.05?`, zoomed ${depthText()}`:'';const all=n+h+z+xrOn;if(all===lastText)return;lastText=all;
   store.set('awake',wisps.map(w=>+w.awake));store.set('did',did);store.set('pal',pal);
   $('ride').hidden=awakeCount()<5;
   $('count').textContent=`${n} of 17 awake${z}.`;$('hint').textContent=h;
@@ -322,14 +332,12 @@ function refresh(){const n=3+awakeCount(),h=msgT>0?msg:tip(),z=depth>.35?`, zoom
 /* ---------- actions ---------- */
 let pal=0;const cur=PAL[0].map(c=>new THREE.Color(...c)),want=cur.map(c=>c.clone());
 function nextColor(){setPal((pal+1)%PAL.length)}
-function setPal(i){pal=i;PAL[pal].forEach((c,i)=>want[i].setRGB(...c));tone(660,.06)}
+function setPal(i){pal=i;applyPal();tone(660,.06)}
 let queued=-1;
 function setShape(i){i=(i+SHAPES.length)%SHAPES.length;$('shape').textContent='Shape: '+SHAPES[i].name;
   if(morph>0){queued=i;return}if(i===shape)return;next=i;setAttrs('b',bake(SHAPES[i]));morph=1e-4;tone(freq(i+5),.1);tone(freq(i+8),.08,.12)}
 const goalShape=()=>queued>=0?queued:morph>0?next:shape;
-let depth=.3,diving=false;
-function zoom(d){depth=Math.max(0,depth+d);if(Math.abs(d)>.002)did.zoom=true}
-function reset(){if(riding)ride(false);wipeRibbon();clearPics();amp.fill(1);driftK=1;flowWant=1;dawn=0;wx='clear';brush=false;dirty=true;stopVideo();stopRadio();goHome();for(const k in did)delete did[k];stepsDone=false;wisps.forEach(w=>{w.awake=false;w.vel.set(0,0,0)});layout(xrOn);for(let i=0;i<D;i++)for(let k=0;k<D;k++)M[i][k]=+(i===k);gate.fill(0);heart.quaternion.identity();spin.set(0,.14,0);depth=.3;finale=0;done=false;diving=false;$('dive').setAttribute('aria-pressed',false);setShape(0);say('The wisps are asleep again.',3)}
+function reset(){if(riding)ride(false);wipeRibbon();clearPics();amp.fill(1);driftK=1;flowWant=1;dawn=0;wx='clear';brush=false;dirty=true;stopVideo();stopRadio();goHome();for(const k in did)delete did[k];stepsDone=false;wisps.forEach(w=>{w.awake=false;w.vel.set(0,0,0)});layout(xrOn);for(let i=0;i<D;i++)for(let k=0;k<D;k++)M[i][k]=+(i===k);gate.fill(0);heart.quaternion.identity();spin.set(0,.14,0);jumpTo(START_D);endless=false;deepest=START_D;finished=false;saveTrip();finale=0;done=false;diving=false;$('dive').setAttribute('aria-pressed',false);setShape(0);say('The wisps are asleep again.',3)}
 
 /* ---------- VR hands and controllers ---------- */
 let xrOn=false,room=false;
@@ -373,6 +381,7 @@ function xrInput(dt){
     h.dot.visible=!!h.over;if(h.over){h.dot.position.set((h.over.x/h.over.m.w-.5)*h.over.m.mw,(.5-h.over.y/h.over.m.h)*h.over.m.mh,.004).applyMatrix4(h.over.m.matrixWorld)}
     // carrying a picture
     if(h.hold){h.hold.p.position.copy(h.hold.o).applyQuaternion(h.q).add(org);h.hold.p.quaternion.copy(h.q).multiply(h.hold.r);h.beam.visible=false;continue}
+    if(coreHere()&&!h.over&&jumpReq===null&&h.tip.distanceTo(core.position)<.2)coreTouch(h);
     if(menuK>.8&&h!==menuHand)for(const m of MENU)if(rt>m.cool&&h.tip.distanceTo(m.m.position)<.03)menuGo(m,h);
     // touch
     let near=null;if(!h.over&&!riding)for(const w of wisps)if(h.tip.distanceTo(w.pos)<(w.awake?.045:.075))near=w;
@@ -382,13 +391,14 @@ function xrInput(dt){
     h.aim=null;let best=.075;
     if(menuK>.8&&h!==menuHand&&!h.trig)for(const m of MENU){const a=dir.angleTo(U.copy(m.m.position).sub(org));if(a<best&&rt>m.cool){best=a;h.aim={pos:m.m.position,press:x=>menuGo(m,x)}}}
     if(!h.trig&&!h.over&&!h.aim&&!riding&&h!==menuHand){for(const w of wisps)if(!w.awake&&comp.open<.5){const a=dir.angleTo(U.copy(w.pos).sub(org));if(a<best){best=a;h.aim={pos:w.pos,press:x=>wake(w,x)}}}
+      if(coreHere()&&dir.angleTo(U.copy(core.position).sub(org))<.17){best=.01;h.aim={pos:core.position,press:coreTouch}}
       if(comp.open<.1){const a=dir.angleTo(U.copy(comp.g.position).sub(org));if(a<.16){best=.01;h.aim={pos:comp.g.position,press:openComp}}if(h.tip.distanceTo(comp.g.position)<.22)openComp()}
       for(const p of pics){U.copy(p.position).sub(org);const dd=U.length(),a=dir.angleTo(U);if(a<Math.max(best,Math.atan(p.r*.8/dd))){best=.02;h.aim={pos:p.position,press:x=>{x.hold={p,o:p.position.clone().sub(org.setFromMatrixPosition(x.ray.matrixWorld)).applyQuaternion(x.q.clone().invert()),r:x.q.clone().invert().multiply(p.quaternion)};buzz(x,.4,40)}}}}
       for(const b of BTN)if(b.m.visible){const a=dir.angleTo(U.copy(b.m.position).sub(org));if(a<best){best=a;h.aim={pos:b.m.position,press:x=>{b.press=1;b.cool=rt+1.2;buzz(x,.5,60);b.go()}}}}}
     h.beam.visible=!!h.aim;if(h.aim)h.beam.scale.z=Math.max(.01,h.aim.pos.distanceTo(org)-.11);
     // sticks and buttons
     const gp=h.src?.gamepad;if(gp&&!h.src.hand){const x=gp.axes[2]||0,y=gp.axes[3]||0,hit=(b,f)=>{const p=!!gp.buttons[b]?.pressed;if(p&&!h.was[b])f();h.was[b]=p};
-      if(h.right){if(Math.abs(y)>.2&&Math.abs(y)>Math.abs(x)){if(comp.want)scrollBy(y*dt*1500);else if(!riding)zoom(-y*dt*.8)}
+      if(h.right){if(Math.abs(y)>.2&&Math.abs(y)>Math.abs(x)){if(comp.want)scrollBy(y*dt*1500);else if(!riding){if(diving)setDive(false);me.dv=Math.min(1.7,(me.dv||.6)+dt*.35);zoom(-y*dt*me.dv)}}else me.dv=.6;
         if(Math.abs(x)>.7){if(!h.flick&&!comp.want&&!room){h.flick=true;if(riding)me.rideTurn-=Math.sign(x)*Math.PI/6;else snap(-Math.sign(x)*Math.PI/6)}}else if(Math.abs(x)<.3)h.flick=false;
         hit(3,goHome);hit(4,()=>setShape(goalShape()+1));hit(5,()=>riding?ride(false):comp.want?closeComp():openComp())}
       else{if(comp.want||riding||room)fly(0,0,false,dt);else fly(x,y,!!gp.buttons[3]?.pressed,dt);if(comp.want&&Math.abs(y)>.2)scrollBy(y*dt*1500);
@@ -408,7 +418,7 @@ function xrInput(dt){
 async function enter(mode,btn){
   sound();btn.disabled=true;
   try{const s=await navigator.xr.requestSession(mode,{optionalFeatures:['local-floor','hand-tracking']});
-    s.addEventListener('end',()=>{xrOn=false;riding=false;rideReq=null;fadeA=0;baseSpace=null;tunnel.visible=false;tagL.forEach(m=>m.visible=false);menuPin=null;stopVideo();room=false;menuK=0;menuHand=null;MENU.forEach(m=>m.m.visible=m.l.visible=false);hands.forEach(h=>{h.dot.visible=false;h.hold=null;h.uiRay=h.touch=false;h.ui.m=null});closeComp();comp.open=0;$('ride').textContent='Ride the whale';board.visible=false;BTN.forEach(b=>b.m.visible=b.l.visible=false);sky.visible=floor.visible=land.visible=true;R.setClearAlpha(1);mJoint.visible=false;hands.forEach(h=>h.trig=h.grip=false);count=60000;resize();lastText='';refresh()});
+    s.addEventListener('end',()=>{xrOn=false;gauge.visible=false;riding=false;rideReq=null;fadeA=0;baseSpace=null;tunnel.visible=false;tagL.forEach(m=>m.visible=false);menuPin=null;stopVideo();room=false;menuK=0;menuHand=null;MENU.forEach(m=>m.m.visible=m.l.visible=false);hands.forEach(h=>{h.dot.visible=false;h.hold=null;h.uiRay=h.touch=false;h.ui.m=null});closeComp();comp.open=0;$('ride').textContent='Ride the whale';board.visible=false;BTN.forEach(b=>b.m.visible=b.l.visible=false);sky.visible=floor.visible=land.visible=true;R.setClearAlpha(1);mJoint.visible=false;hands.forEach(h=>h.trig=h.grip=false);count=60000;resize();lastText='';refresh()});
     if(riding){riding=false;resize()}closeComp();comp.open=0;stopVideo();me.p.set(0,0,0);me.yaw=0;menuPin=null;await R.xr.setSession(s);xrOn=true;baseSpace=null;room=mode==='immersive-ar';warm=0;slow=0;count=24000;
     if(mode==='immersive-ar'){sky.visible=floor.visible=land.visible=false;R.setClearAlpha(0)}
   }catch(e){note2("VR didn't start: "+(e.message||e.name)+'.')}
@@ -431,7 +441,7 @@ const spin=V(0,.14,0);let holding=false,twisting=false,pin=0,moved=0;const ptr=n
 $('shape').onclick=()=>{sound();setShape(goalShape()+1)};
 $('comp').onclick=()=>{sound();comp.want?closeComp():openComp()};$('ride').onclick=()=>{sound();ride(!riding)};$('reset').onclick=()=>{sound();reset()};
 $('twist').onclick=()=>{sound();twisting=!twisting;$('twist').setAttribute('aria-pressed',twisting);if(twisting)say(awakeCount()?'Now drag to twist through the hidden dimensions.':'Wake a wisp first, then drag to twist.',5)};
-$('dive').onclick=()=>{sound();diving=!diving;$('dive').setAttribute('aria-pressed',diving)};
+$('dive').onclick=()=>{sound();setDive(!diving)};
 canvas.addEventListener('pointerdown',e=>{sound();try{canvas.setPointerCapture(e.pointerId)}catch{}if(comp.want){const q=mouseHit(e);if(q&&!mouse.m){mouse.id=e.pointerId;press(mouse,q.m,q.x,q.y)}return}ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===1)moved=0;pin=0});
 canvas.addEventListener('pointermove',e=>{if(mouse.m){if(e.pointerId===mouse.id){const q=mouseHit(e);if(q&&q.m===mouse.m)drag(mouse,q.x,q.y)}return}const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];p[0]=e.clientX;p[1]=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
   if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pin)zoom(clamp(Math.log(d/pin)/Math.log(4),-.2,.2));pin=d;return}
@@ -440,13 +450,57 @@ canvas.addEventListener('pointermove',e=>{if(mouse.m){if(e.pointerId===mouse.id)
   if(twisting||e.shiftKey)twist(U.set(dx,-dy,(dx+dy)*.5).multiplyScalar(.006));
   else{spin.set(dy*.35,dx*.35,0);heart.quaternion.premultiply(dq.setFromEuler(new THREE.Euler(dy*.007,dx*.007,0)))}});
 const up=e=>{if(mouse.m){if(e.pointerId===mouse.id){if(e.type==='pointerup')lift(mouse);else mouse.m=null}return}const p=ptr.get(e.pointerId);ptr.delete(e.pointerId);pin=0;if(e.type==='pointerup'&&p&&moved<8&&!ptr.size){
-  const r=canvas.getBoundingClientRect();if(!riding){const q=mouseHit(e);if(q&&q.m===scr){openComp();return}}let best=46,hit=null;for(const w of wisps){U.copy(w.pos).project(cam);const d=Math.hypot((U.x+1)/2*r.width-e.clientX,(1-U.y)/2*r.height-e.clientY);if(d<best){best=d;hit=w}}
+  const r=canvas.getBoundingClientRect();if(!riding){const q=mouseHit(e);if(q&&q.m===scr){openComp();return}}if(coreHere()){U.copy(core.position).project(cam);if(Math.hypot((U.x+1)/2*innerWidth-e.clientX,(1-U.y)/2*innerHeight-e.clientY)<80){coreTouch();return}}let best=46,hit=null;for(const w of wisps){U.copy(w.pos).project(cam);const d=Math.hypot((U.x+1)/2*r.width-e.clientX,(1-U.y)/2*r.height-e.clientY);if(d<best){best=d;hit=w}}
   if(hit)wake(hit)}};
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(comp.want){scrollBy(e.deltaY);return}zoom(clamp(-e.deltaY*.0009,-.15,.15))},{passive:false});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();say('The graphics stopped. Reload the page to try again.',99)});
 function resize(){if(R.xr.isPresenting)return;const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?74:52;cam.updateProjectionMatrix();center.set(0,1.35,0);cam.position.set(0,1.42,w<h?1.75:1.85);cam.rotation.set(0,0,0);cam.lookAt(0,w<h?1.33:1.3,0);cam.updateMatrixWorld();comp.idle.set(w<h?.62:1.25,w<h?.72:.95,-.5);look.lookAt(cam.position,comp.idle,UP);comp.iq.setFromRotationMatrix(look);dirty=true;layout(false)}
 addEventListener('resize',resize);
+
+/* ---------- the journey: a start, 17 layers and a finish ----------
+   depth goes up by 1 each time everything gets 4 times bigger. The trip starts at the width of the
+   observable universe (8.8e26 m) and ends at the Planck length (1.6e-35 m), about 10^62 times smaller. */
+const LOG4=Math.log10(4),SIZE0=Math.log10(8.8e26),SIZE1=Math.log10(1.6e-35),START_D=-1,END_D=START_D+(SIZE0-SIZE1)/LOG4,SPAN=END_D-START_D;
+const LAYERS=[ // name, then twist, petals, number of petals, stretch, shape
+ ['The whole universe',0,0,0,1,0],['Families of galaxies',1.6,0,0,1,2],['Inside a galaxy',3.4,.12,5,.55,0],['Between the stars',0,.3,3,1,3],['The solar system',0,.1,8,.45,2],['Earth and the Moon',-1.4,0,0,1,1],
+ ['Cities from high above',0,.28,4,.7,1],['Blue whale size',1.2,.2,2,.7,3],['Ladybug size',0,.34,6,1,0],['Germs',2.4,.2,7,1.1,3],['A few atoms wide',0,.38,8,1,2],['Deep inside an atom',4.2,0,0,1.2,0],
+ ['Smaller than a proton',-3,.25,3,1,1],['Past every microscope',5,.2,5,.8,2],['Nobody has looked here',-5,.35,9,1.2,3],['Space may get bumpy',6,.42,12,1,0],['The last layer',7,.3,17,1.3,2]];
+let depth=START_D,diving=false,endless=!!store.get('endless',false),deepest=store.get('deepest',START_D),finished=!!store.get('finished',false),atEnd=false,layerNow=0,push=0,jumpReq=null,tripT=0;
+const frac=d=>(d-START_D)/SPAN,layerOf=d=>endless&&d>END_D?((Math.floor(frac(d)*17)%17)+17)%17:clamp(Math.floor(frac(d)*17),0,16),layerDepth=i=>START_D+SPAN*i/17;
+function sizeText(d){if(d>END_D+.01)return'smaller than physics can describe';const e=SIZE0-(d-START_D)*LOG4,n=(v,u)=>(v>=100?Math.round(v).toLocaleString('en-US'):v>=10?v.toFixed(0):v.toFixed(1))+' '+u,m=Math.pow(10,e),ly=9.461e15;
+  if(m>=ly*1e9)return n(m/ly/1e9,'billion light-years');if(m>=ly*1e6)return n(m/ly/1e6,'million light-years');if(m>=ly*.1)return n(m/ly,'light-years');if(m>=1.609e12)return n(m/1.609e12,'billion miles');if(m>=1.609e9)return n(m/1.609e9,'million miles');if(m>=1609)return n(m/1609,'miles');if(m>=.3048)return n(m/.3048,'feet');if(m>=.0254)return n(m/.0254,'inches');
+  if(m>=1e-3)return n(m*1e3,'millimeters');if(m>=1e-6)return n(m*1e6,'microns');if(m>=1e-10)return n(m*1e9,'nanometers');return`10^${Math.round(e)} meters`}
+function zoom(d){const was=depth;depth=Math.max(START_D,depth+d);if(!endless)depth=Math.min(END_D,depth);if(Math.abs(d)>.002&&depth!==was)did.zoom=true}
+function jumpTo(d){if(jumpReq===null&&rideReq===null)jumpReq=d}
+function setDive(v){diving=v;$('dive').setAttribute('aria-pressed',v);if(v){if(!endless&&depth>=END_D-.01){jumpTo(START_D)}say('Diving. Every layer looks different.',4)}}
+/* each layer bends the fractal its own way, easing to nothing at the borders so layers join smoothly */
+const style={tw:0,pa:0,pn:0,sy:1};
+function applyPal(){const l=layerNow;for(let i=0;i<3;i++){want[i].setRGB(...PAL[(pal+l)%PAL.length][i]);want[i].offsetHSL((l*.045)%1,0,0)}}
+/* the golden one, waiting at the very bottom */
+const core=new THREE.Group();scene.add(core);
+{const add=(c,x,y,z,sx,sy,sz,em)=>{const o=new THREE.Mesh(sph,new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:em,roughness:.35}));o.position.set(x,y,z);o.scale.set(sx,sy,sz);core.add(o);return o};
+ add(0xffc65c,0,0,0,1,1,1,.45);for(const s of[-1,1]){add(0xffffff,s*.38,.16,.8,.26,.3,.2,.5);add(0x07222a,s*.38,.16,.95,.15,.2,.12,0);add(0xff8f6b,s*.6,-.14,.74,.14,.08,.06,.3)}
+ core.halo=[1.35,1.6,1.9].map((r,i)=>{const o=new THREE.Mesh(new THREE.TorusGeometry(r,.018,8,72),new THREE.MeshBasicMaterial({...GLOW,color:new THREE.Color(1,.72,.3).multiplyScalar(.8-i*.2)}));core.add(o);return o});core.visible=false;core.hop=0}
+const coreHere=()=>core.visible&&atEnd;
+function coreTouch(h){if(!coreHere())return false;core.hop=1;buzz(h,.8,150);chime(wisps[3]);say('Back to the very beginning!',4);jumpTo(START_D);return true}
+function journeyStep(dt){
+  if(diving&&jumpReq===null){push=lerp(push,.6,1-Math.exp(-dt*1.2));zoom(push*dt);if(!endless&&depth>=END_D-1e-6){diving=false;$('dive').setAttribute('aria-pressed',false)}}else if(!diving)push=0;
+  if(depth>START_D+.1&&!atEnd)tripT+=dt;else if(depth<=START_D+.1)tripT=0;
+  const l=layerOf(depth);if(l!==layerNow){const down=l>layerNow||(endless&&l===0);layerNow=l;setShape(LAYERS[l][5]);applyPal();if(!(jumpReq!==null)){tone(freq(down?l%10:9-l%10),.09,0,2);tone(freq((down?l%10:9-l%10)+2),.07,.1,2)}say(endless&&depth>END_D?'Deeper than anything real.':`Layer ${l+1}: ${LAYERS[l][0]}`,5);for(const h of hands)buzz(h,.4,80)}
+  const f=endless&&depth>END_D?(frac(depth)*17)%1:clamp(frac(depth)*17-l,0,1),w=smooth(0,.16,f)*(1-smooth(.84,1,f)),L=LAYERS[l];style.tw=L[1]*w;style.pa=L[2]*w;style.pn=L[3];style.sy=lerp(1,L[4],w);
+  if(depth>deepest)deepest=depth;
+  const end=!endless&&depth>=END_D-.02;if(end&&!atEnd){atEnd=true;finished=did.fin=true;finale=1;fanfare();const t=Math.round(tripT);say(`You reached the bottom! ${t>=60?Math.floor(t/60)+' min ':''}${t%60} sec. Touch the golden one to go back.`,14);saveTrip()}else if(!end&&depth<END_D-.4)atEnd=false;
+  core.visible=!endless&&depth>END_D-3.2;if(core.visible){core.hop=Math.max(0,core.hop-dt);const s=.15*Math.pow(4,clamp(depth-END_D,-4,0)*.8)*(1+.1*Math.sin(now*2)+.3*Math.sin(core.hop*Math.PI));core.scale.setScalar(s);core.position.copy(center);look.lookAt(head,core.position,UP);core.quaternion.setFromRotationMatrix(look);core.halo.forEach((o,i)=>o.rotation.set(now*(.5+i*.2),now*(.4-i*.25),i))}
+  gaugeStep()}
+function saveTrip(){store.set('deepest',deepest);store.set('finished',finished);store.set('endless',endless)}
+/* the depth gauge */
+const gauge=label(360,800,.00092);gauge.visible=false;let gKey='';
+function gaugeStep(){const k=[Math.round(frac(depth)*340),Math.round(frac(deepest)*340),sizeText(depth),endless].join();if(k===gKey)return;gKey=k;const p=clamp(frac(depth),0,1);
+  $('fill').style.height=p*100+'%';$('gauge').setAttribute('aria-valuenow',Math.round(p*100));$('where').textContent=`${sizeText(depth)} wide`;$('lname').textContent=`Layer ${layerNow+1} of 17: ${LAYERS[layerNow][0]}`;
+  if(!xrOn)return;const g=gauge.g;g.clearRect(0,0,360,800);rr(g,40,20,26,640,13,'rgba(15,58,67,.95)');const y=i=>20+640*i/17;rr(g,40,20,26,Math.max(26,640*p),13,GOLD);rr(g,34,20+640*clamp(frac(deepest),0,1)-3,38,6,3,MINT);
+  g.textBaseline='middle';g.textAlign='left';for(let i=0;i<17;i++){const on=i===layerNow;g.font=FNT(on?30:22,on?600:400);g.fillStyle=on?GOLD:i<frac(deepest)*17?INK:'#5a8a8c';g.lineWidth=5;g.strokeStyle='rgba(3,20,26,.8)';const s=LAYERS[i][0];g.strokeText(s,86,y(i)+19,268);g.fillText(s,86,y(i)+19,268)}
+  g.font=FNT(28,600);g.fillStyle=INK;g.strokeText('Finish',86,686);g.fillText('Finish',86,686);g.fillStyle=MINT;g.strokeText(sizeText(depth)+' wide',30,740,324);g.fillText(sizeText(depth)+' wide',30,740,324);gauge.tx.needsUpdate=true}
 
 /* ---------- light brush: ribbons that follow the angle of your wrist ---------- */
 const RB=9000;
@@ -476,9 +530,6 @@ let wx='clear',dawn=0;
 function setWeather(k){wx=k}
 function weatherStep(dt){const u=falling.material.uniforms,e=1-Math.exp(-dt*.9);sky3.rain=lerp(sky3.rain,+(wx==='rain'),e);sky3.snow=lerp(sky3.snow,+(wx==='snow'),e);u.rain.value=sky3.rain;u.snow.value=sky3.snow;u.t.value=now;u.px.value=land.material.uniforms.px.value;
   falling.visible=sky3.rain+sky3.snow>.02;falling.position.set(head.x,0,head.z);const s=sky.material.uniforms;s.dawn.value=lerp(s.dawn.value,dawn,1-Math.exp(-dt*.6))}
-
-/* ---------- things that are kept between visits, in this browser only ---------- */
-const store=(()=>{let d={};try{d=JSON.parse(localStorage.getItem('wake17')||'{}')||{}}catch{}return{get:(k,v)=>d[k]??v,set(k,v){d[k]=v;try{localStorage.setItem('wake17',JSON.stringify(d))}catch{}}}})();
 
 /* ---------- the internet ----------
    A page in VR may not show other websites directly, so this browser fetches them and draws them itself:
@@ -634,8 +685,9 @@ const zone=(x,y,w,h,drag)=>regs.push({x,y,w,h,drag});
 let field='',typing=false;
 const os={app:'home',scroll:0,maxScroll:0};
 function openApp(a){os.app=a;os.scroll=0;typing=false;field='';if(a==='weather'&&!wxd.data&&!wxd.busy)typing=true;if(a==='web'&&!web.page&&!web.list)typing=false;dirty=true}
-const APPS=[['web','Internet',MINT],['tv','Videos','#ff8f8f'],['radio','Radio','#c9a6ff'],['weather','Weather','#5fc4ff'],['paint','Paint',HOT],['notes','Notes','#ffe9b0'],['lab','Fractal lab',GOLD],['music','Music','#ff9ec4'],['world','World','#b6e86a'],['help','Help',INK]];
-const ICON={tv(x,y){X.strokeRect(x-48,y-32,96,60);X.beginPath();X.moveTo(x-12,y-18);X.lineTo(x+18,y-2);X.lineTo(x-12,y+14);X.closePath();X.moveTo(x-22,y+44);X.lineTo(x+22,y+44);X.stroke()},
+const APPS=[['web','Internet',MINT],['tv','Videos','#ff8f8f'],['radio','Radio','#c9a6ff'],['weather','Weather','#5fc4ff'],['paint','Paint',HOT],['notes','Notes','#ffe9b0'],['lab','Fractal lab',GOLD],['music','Music','#ff9ec4'],['world','World','#b6e86a'],['trip','Journey','#9fb8ff'],['help','Help',INK]];
+const ICON={trip(x,y){for(const q of[44,28,13]){X.beginPath();X.arc(x,y,q,0,TAU);X.stroke()}},
+ tv(x,y){X.strokeRect(x-48,y-32,96,60);X.beginPath();X.moveTo(x-12,y-18);X.lineTo(x+18,y-2);X.lineTo(x-12,y+14);X.closePath();X.moveTo(x-22,y+44);X.lineTo(x+22,y+44);X.stroke()},
  radio(x,y){X.strokeRect(x-46,y-20,92,56);X.beginPath();X.arc(x-18,y+8,14,0,TAU);X.moveTo(x+16,y);X.lineTo(x+32,y);X.moveTo(x+16,y+18);X.lineTo(x+32,y+18);X.moveTo(x-30,y-20);X.lineTo(x+30,y-46);X.stroke()},
  notes(x,y){X.strokeRect(x-34,y-44,68,88);X.beginPath();for(const k of[-20,0,20]){X.moveTo(x-16,y+k);X.lineTo(x+16,y+k)}X.stroke()},
  help(x,y){X.beginPath();X.arc(x,y-16,24,Math.PI,Math.PI*2.4);X.lineTo(x,y+18);X.moveTo(x,y+40);X.lineTo(x,y+41);X.stroke()},web(x,y){X.beginPath();X.arc(x,y,44,0,TAU);X.moveTo(x+18,y);X.ellipse(x,y,18,44,0,0,TAU);X.moveTo(x-44,y);X.lineTo(x+44,y);X.stroke()},
@@ -707,6 +759,10 @@ function drawScreen(){
   if(a==='radio'){bar('Radio');GENRE.forEach(([n],i)=>btn(60+(i%4)*292,112+(i>>2)*82,280,70,n,()=>tune(i),rad.g===i?{c:MINT,t:'#06232b'}:{}));if(rad.busy)txt('Finding stations…',SW/2,440,38,DIM,600,'center');else if(rad.err)txt(rad.err,SW/2,440,34,GOLD,600,'center');else if(!rad.list.length)txt('Pick a kind of music to hear live stations.',SW/2,440,36,DIM,400,'center');
     rad.list.forEach((s,i)=>{const x=60+(i%2)*584,y=290+(i>>1)*82,p=rad.now?.u===s.u;btn(x,y,572,70,s.n+(s.c?'  ·  '+s.c:''),()=>p?stopRadio():playRadio(s),{z:26,...(p?{c:GOLD,t:'#06232b'}:{})})});if(rad.now){txt(fit((rad.a&&rad.a.readyState>2?'Playing: ':'Tuning in: ')+rad.now.n,860,30,600),60,748,30,GOLD,600);btn(960,712,260,72,'Stop',stopRadio,{c:HOT,t:'#2a0a02'})}}
   if(a==='notes'){bar('Notes');rr(X,60,112,1160,560,20,'#ffe9b0');const ls=note1.split('\n').flatMap(p=>lineWrap(p||' ',1090,36,400).concat(p?[]:['']));const v=ls.slice(-12);v.forEach((l,i)=>txt(l,90,146+i*44,36,'#06232b'));const last=v[v.length-1]||'';X.font=FNT(36);X.fillStyle=HOT;X.fillRect(92+X.measureText(last+(note1.endsWith(' ')&&last?' ':'')).width,126+Math.max(0,v.length-1)*44,4,40);if(!note1)txt('Type a note. It is kept on this device.',90,146,36,'#8a7440');btn(60,694,440,80,'Hang it in the air',()=>{hangNote();closeComp()},{c:HOT,t:'#2a0a02',z:34});btn(520,694,220,80,'Clear',()=>{note1='';store.set('note','')})}
+  if(a==='trip'){bar('Journey');txt(`You are ${sizeText(depth)} wide in`,60,128,30,DIM);txt(fit(`Layer ${layerNow+1}: ${LAYERS[layerNow][0]}`,760,38,600),60,172,38,GOLD,600);txt(finished?'Finished':'Tap a layer you have reached to jump there.',1220,128,26,finished?MINT:DIM,600,'right');
+    LAYERS.forEach((l,i)=>{const x=60+(i%3)*394,y=212+(i/3|0)*76,ok=deepest>=layerDepth(i)-.01;btn(x,y,374,66,`${i+1}. ${l[0]}`,()=>{if(ok){setDive(false);jumpTo(layerDepth(i)+(i?.4:0));closeComp()}else say('Dive down to it first. Then you can jump back any time.',4)},{z:25,...(i===layerNow?{c:GOLD,t:'#06232b'}:ok?{}:{t:'#4d7a7d'})})});
+    btn(60,690,270,82,'Start',()=>{setDive(false);jumpTo(START_D);closeComp()});btn(346,690,330,82,diving?'Stop diving':'Auto dive',()=>{const v=!diving;setDive(v);if(v)closeComp()},{c:HOT,t:'#2a0a02',z:34});btn(692,690,250,82,'Finish',()=>{if(finished){setDive(false);jumpTo(END_D-3);closeComp()}else say('You have to reach the bottom once first!',4)},finished?{}:{t:'#4d7a7d'});
+    btn(958,690,262,82,endless?'Endless: on':'Endless: off',()=>{if(!finished){say('Reach the finish once to unlock endless.',4);return}endless=!endless;if(!endless&&depth>END_D)depth=END_D-.5;saveTrip()},endless?{c:MINT,t:'#06232b'}:finished?{}:{t:'#4d7a7d'})}
   if(a==='help'){bar('Help');const col=(x,h,l)=>{txt(h,x,136,36,GOLD,600);l.forEach(([k,t],i)=>{const y=172+i*62;rr(X,x,y,188,52,14,CARD);txt(k,x+94,y+27,26,MINT,600,'center');txt(t,x+204,y+27,27)})};
     col(50,'Left hand',[['Stick','Fly where you look'],['Stick click','Fly faster'],['X','Light brush on or off'],['Y','Open the menu'],['Trigger','Twist, tap, grab'],['Grip','Spin the fractal']]);col(660,'Right hand',[['Stick up, down','Dive in or out'],['Stick sideways','Turn yourself'],['Stick click','Go home'],['A','Next shape'],['B','Computer'],['Trigger, grip','Same as left']]);
     ['Both triggers: pull apart to dive, or wring it like a wet towel.','Quest 2 and Quest 3 controllers have the same buttons, so this fits both.','Lost? Press the right stick in and you are home.'].forEach((l,i)=>txt(l,50,578+i*44,28));btn(50,710,380,72,tagsOn?'Hide button names':'Show button names',()=>{tagsOn=!tagsOn;store.set('tags',tagsOn)},{c:MINT,t:'#06232b'});btn(450,710,330,72,'Restart the guide',()=>{for(const k in did)delete did[k];stepsDone=false;closeComp()})}
@@ -788,16 +844,17 @@ function ride(v){if(v===riding||rideReq!==null)return;if(v&&awakeCount()<5){say(
 function rideStep(dt){
   if(rideReq!==null){fadeA=Math.min(1,fadeA+dt*3);if(fadeA>=1){riding=rideReq;rideReq=null;$('ride').textContent=riding?'Get off':'Ride the whale';
     me.p.set(0,0,0);me.yaw=0;me.rideTurn=0;if(riding){did.ride=true;rideYaw=Math.atan2(-fwd.x,-fwd.z);say(xrOn?'Hold on! Press Y or B to get off.':'Drag to look around.',6)}else{if(baseSpace)R.xr.setReferenceSpace(baseSpace);if(!xrOn)resize()}}}
+  else if(jumpReq!==null){fadeA=Math.min(1,fadeA+dt*3);if(fadeA>=1){depth=jumpReq;jumpReq=null;atEnd=false;tripT=0}}
   else fadeA=Math.max(0,fadeA-dt*2);
   veil.visible=fadeA>.01;veil.material.opacity=fadeA;veil.position.copy(head);
   if(riding){let e=Math.atan2(-fwd.x,-fwd.z)-rideYaw;e=Math.atan2(Math.sin(e),Math.cos(e));rideYaw+=e*(1-Math.exp(-dt*2));seat.copy(whale.position).addScaledVector(fwd,-.5);seat.y+=.25*whale.scale.x+(xrOn?1-headY:0);
     if(xrOn&&baseSpace){setSpace(seat,rideYaw+me.rideTurn)}
     else if(!xrOn){cam.position.copy(seat).add(U.set(0,.75,0)).addScaledVector(fwd,-1.5);cam.rotation.set(-.2+lookP,rideYaw+lookY,0,'YXZ');cam.updateMatrixWorld()}}
-  if(xrOn){const v=!riding&&comp.open<.5;tagStep();board.visible=settled&&!riding&&comp.open<.5;BTN.forEach(b=>b.m.visible=b.l.visible=settled&&v)}}
+  if(xrOn){const v=!riding&&comp.open<.5;tagStep();board.visible=gauge.visible=settled&&!riding&&comp.open<.5;gauge.lookAt(head);BTN.forEach(b=>b.m.visible=b.l.visible=settled&&v)}}
 let lookY=0,lookP=0;
 
 /* ---------- wrist menu: turn a palm toward your face ---------- */
-const MENU=[{n:'Computer',c:HOT,go(){comp.want?closeComp():openComp()}},{n:'Light brush',c:GOLD,go(){brush=!brush;say(brush?'Hold a trigger and draw in the air. Twist your wrist to bend it.':'Brush away.',6)},on:()=>brush},{n:'Ride whale',c:MINT,go(){ride(!riding)},on:()=>riding},{n:'Slow time',c:'#5fc4ff',go(){flowWant=flowWant<1?1:.15},on:()=>flowWant<1},{n:'Go home',c:'#ff9ec4',go(){goHome()}}];
+const MENU=[{n:'Computer',c:HOT,go(){comp.want?closeComp():openComp()}},{n:'Light brush',c:GOLD,go(){brush=!brush;say(brush?'Hold a trigger and draw in the air. Twist your wrist to bend it.':'Brush away.',6)},on:()=>brush},{n:'Ride whale',c:MINT,go(){ride(!riding)},on:()=>riding},{n:'Slow time',c:'#5fc4ff',go(){flowWant=flowWant<1?1:.15},on:()=>flowWant<1},{n:'Go home',c:'#ff9ec4',go(){goHome()}},{n:'Auto dive',c:'#c9a6ff',go(){setDive(!diving)},on:()=>diving}];
 MENU.forEach(m=>{m.m=new THREE.Mesh(sph,new THREE.MeshStandardMaterial({color:m.c,emissive:m.c,emissiveIntensity:.4,roughness:.4}));m.l=label(300,64,.00027);write(m.l,[[m.n,32,44,INK]]);m.m.visible=m.l.visible=false;m.cool=0;m.press=0;scene.add(m.m)});
 let menuHand=null,menuK=0,menuPin=null;const palm=V(),mp=V(),mr=V();
 function palmOf(h,out){const j=h.src?.hand&&h.hand.joints,a=j?.['index-finger-phalanx-proximal'],b=j?.['pinky-finger-phalanx-proximal'],w=j?.wrist;
@@ -806,7 +863,7 @@ function menuStep(dt){let best=null;for(const h of hands)if(h.on&&!h.trig&&!h.gr
   if(menuPin){best=menuPin.on?menuPin:null;if(!best)menuPin=null}
   if(best!==menuHand){if(best&&menuK<.05){menuHand=best;buzz(best,.3,40);did.menu=true}else if(!best||menuK<.05)menuHand=best}
   menuK=clamp(menuK+(menuHand?dt*5:-dt*7),0,1);if(menuHand){const h=menuHand;mp.lerp(U.copy(h.tip),menuK<.3?1:1-Math.exp(-dt*14));mr.set(1,0,0).transformDirection(cam.matrixWorld)}
-  MENU.forEach((m,i)=>{const v=menuK>.02;m.m.visible=m.l.visible=v;if(!v)return;const a=(i-2)*.56;m.m.position.copy(mp).addScaledVector(mr,Math.sin(a)*.18*menuK);m.m.position.y+=.055+Math.cos(a)*.12*menuK;m.press=Math.max(0,m.press-dt*3);m.m.scale.setScalar(.017*menuK*(1+m.press*.5+(m.on?.()?.3:0)));m.l.position.copy(m.m.position);m.l.position.y+=.03;m.l.quaternion.setFromRotationMatrix(cam.matrixWorld);m.l.scale.setScalar(menuK)})}
+  MENU.forEach((m,i)=>{const v=menuK>.02;m.m.visible=m.l.visible=v;if(!v)return;const a=(i-2.5)*.5;m.m.position.copy(mp).addScaledVector(mr,Math.sin(a)*.18*menuK);m.m.position.y+=.055+Math.cos(a)*.12*menuK;m.press=Math.max(0,m.press-dt*3);m.m.scale.setScalar(.017*menuK*(1+m.press*.5+(m.on?.()?.3:0)));m.l.position.copy(m.m.position);m.l.position.y+=.03;m.l.quaternion.setFromRotationMatrix(cam.matrixWorld);m.l.scale.setScalar(menuK)})}
 function menuGo(m,h){m.cool=rt+.9;m.press=1;buzz(h,.6,70);click();menuPin=null;m.go()}
 
 /* ---------- wrists: every way a hand can turn does something ---------- */
@@ -829,7 +886,7 @@ function frame(ms){
   if(xrOn&&R.xr.isPresenting){
     warm++;head.setFromMatrixPosition(cam.matrixWorld);
     if(warm===1)settled=false;
-    if(!settled&&warm>20){settled=true;headY=clamp(head.y||1.5,.9,2);center.set(0,headY-.2,-1.05);baseSpace=R.xr.getReferenceSpace();comp.idle.set(1.02,headY-.42,-1.12);look.lookAt(head,comp.idle,UP);comp.iq.setFromRotationMatrix(look);layout(true);placeXR();board.visible=true;BTN.forEach(b=>b.m.visible=b.l.visible=true);lastText='';refresh()}
+    if(!settled&&warm>20){settled=true;headY=clamp(head.y||1.5,.9,2);center.set(0,headY-.2,-1.05);baseSpace=R.xr.getReferenceSpace();comp.idle.set(1.02,headY-.42,-1.12);look.lookAt(head,comp.idle,UP);comp.iq.setFromRotationMatrix(look);layout(true);placeXR();gKey='';board.visible=true;BTN.forEach(b=>b.m.visible=b.l.visible=true);lastText='';refresh()}
   }else head.copy(cam.position);
   viewInv.copy(cam.matrixWorld).invert();
   holding=false;if(xrOn&&settled)xrInput(dt);
@@ -839,7 +896,6 @@ function frame(ms){
   if(tick%240===0)tidy();
   if(!holding){const s=spin.length();if(s>1e-4){dq.setFromAxisAngle(U.copy(spin).divideScalar(s),s*sd*calm);heart.quaternion.premultiply(dq)}spin.lerp(U.set(0,.14,0),1-Math.exp(-dt*1.2))}
   heart.quaternion.normalize();heart.position.copy(center);
-  if(diving)depth+=dt*.4;
   // shape change
   if(morph>0){morph+=dt/2.2;if(morph>=1){shape=next;setAttrs('a',SHAPES[shape].attr);morph=0;if(queued>=0){const q=queued;queued=-1;setShape(q)}}}
   if(finale>0)finale=Math.max(0,finale-dt/7);
@@ -853,16 +909,16 @@ function frame(ms){
   const f=Math.floor(depth);
   layers.forEach((p,s)=>{const G=f+2-s,e=depth-G,u=p.material.uniforms,k=xrOn?1.0:1.12;
     u.scale.value=k*Math.pow(4,e)*.92;
-    u.alpha.value=smooth(-2,-1.4,e)*(1-smooth(-.35,.95,e))*.85*clamp(Math.sqrt(16000/count),.42,1.15)*(1-.7*comp.open)*(tv.m?.4:1);
+    u.alpha.value=smooth(-2,-1.4,e)*(1-smooth(-.35,.95,e))*(G<0||(!endless&&G>END_D+.5)?0:1)*(endless?1:1-smooth(END_D-1.1,END_D,depth))*(G===0&&depth<.35?1/Math.max(.35,1-smooth(-.35,.95,e))*.9:1)*.85*clamp(Math.sqrt(16000/count),.42,1.15)*(1-.7*comp.open)*(tv.m?.4:1);
     p.rotation.set(G*.7,G*2.4,0);u.hue.value=G*.21+now*.012;
-    u.px.value=H*pr*.5;u.burst.value=burst;u.wr.value=wring.a;u.wax.value.copy(wring.ax).applyQuaternion(Q.copy(heart.quaternion).multiply(p.quaternion).invert());u.morph.value=morph;u.time.value=now;
+    u.px.value=H*pr*.5;u.burst.value=burst;u.sty.value.set(style.tw,style.pa,style.pn,style.sy);u.wr.value=wring.a;u.wax.value.copy(wring.ax).applyQuaternion(Q.copy(heart.quaternion).multiply(p.quaternion).invert());u.morph.value=morph;u.time.value=now;
     u.c0.value.copy(cur[0]);u.c1.value.copy(cur[1]);u.c2.value.copy(cur[2]);
     [u.X,u.Y,u.Z,u.W].forEach((r,i)=>{const row=M[i];for(let q=0;q<4;q++)r.value[q].set(row[q*4]*g(q*4),row[q*4+1]*g(q*4+1),row[q*4+2]*g(q*4+2),row[q*4+3]*g(q*4+3))});
     u.L.value.set(M[0][16],M[1][16],M[2][16],M[3][16]).multiplyScalar(g(16))});
-  world(sd,H*pr*.5);rideStep(dt);compStep(dt);weatherStep(sd);wispStep(sd,now);ringStep(dt);musicStep();if(!xrOn)wringStep(null,null,false,dt);
+  world(sd,H*pr*.5);journeyStep(dt);rideStep(dt);compStep(dt);weatherStep(sd);wispStep(sd,now);ringStep(dt);musicStep();if(!xrOn)wringStep(null,null,false,dt);
   if(board.visible){board.lookAt(head)}
   BTN.forEach((b,i)=>{if(b.m.visible){b.press=Math.max(0,b.press-dt*3);b.m.scale.setScalar(.026*(1+.35*b.press+(i<4&&goalShape()===i?.25+.06*Math.sin(now*3):0)))}});
-  if(msgT>0)msgT-=dt;if(tick%15===0)refresh();
+  if(msgT>0)msgT-=dt;if(tick%15===0)refresh();if(tick%240===0){saveTrip();if(comp.want&&os.app==='trip')dirty=true}
   // keep it smooth: draw fewer points if frames run late, more if there is room
   if(xrOn?warm>90:tick>60&&!document.hidden&&raw<.5){const late=raw>(xrOn?.0165:.024);if(late){slow++;good=0}else{good++;slow=Math.max(0,slow-.34)}
     if(slow>14){count=Math.max(xrOn?10000:9000,count*.82|0);slow=0}else if(good>360){count=Math.min(xrOn?90000:N,count*1.12|0);good=0}}
